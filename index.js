@@ -32,6 +32,7 @@ app.use(
     resave: false,
     saveUninitialized: false,
     store: memoryStore,
+    rolling: true,
     cookie: {
       httpOnly: true,
       sameSite: "lax",

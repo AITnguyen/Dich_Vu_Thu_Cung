@@ -192,3 +192,16 @@ module.exports.deleteUser = async (userId) => {
     headers: await adminHeaders(),
   });
 };
+
+module.exports.changeStatus = async (userId, enabled) => {
+  if (!userId) return;
+  await axios.put(
+    adminUrl() + "/users/" + encodeURIComponent(userId),
+    { enabled: Boolean(enabled) },
+    {
+      headers: Object.assign(await adminHeaders(), {
+        "Content-Type": "application/json",
+      }),
+    },
+  );
+};

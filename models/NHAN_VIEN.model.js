@@ -17,6 +17,13 @@ module.exports.NHAN_VIEN = async () => {
     ")",
   ].join(" ");
   await db.query(query);
+  await db
+    .query(
+      `UPDATE NHAN_VIEN
+       SET CV_ID = (SELECT CV_ID FROM CHUC_VU ORDER BY CV_LEVEL ASC LIMIT 1)
+       WHERE CV_ID IS NULL`,
+    )
+    .catch(() => {});
 };
 
 module.exports.SELECT_NV = async (column, value) => {
@@ -25,7 +32,11 @@ module.exports.SELECT_NV = async (column, value) => {
   }
 
   const [rows] = await db.query(
-    "SELECT * FROM NHAN_VIEN WHERE " + column + " = ? LIMIT 2",
+    `SELECT n.*, c.CV_TEN, c.CV_LEVEL
+     FROM NHAN_VIEN n
+     LEFT JOIN CHUC_VU c ON c.CV_ID = n.CV_ID
+     WHERE n.${column} = ?
+     LIMIT 2`,
     [value],
   );
 

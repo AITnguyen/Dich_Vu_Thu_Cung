@@ -1,0 +1,103 @@
+extends ../../layout/default.pug
+include ../../mixins/alert.pug
+include ../../mixins/filter-status.pug
+include ../../mixins/pagination.pug
+
+block main
+  .mb-6
+    h1.text-2xl.font-bold.text-n-800 Quản lý Thú cưng & Khách hàng
+
+  if successMessage
+    +flash-toast(successMessage, "success", 3000)
+
+  if errorMessage
+    +flash-toast(errorMessage, "error", 3000)
+
+  .flex.justify-between.items-center.mb-6.gap-4
+    .flex.items-center.gap-2
+      +filterStatus(filterStatus)
+
+    form(action="/admin/pets" method="GET" class="flex items-center gap-2")
+      input(
+        type="text"
+        name="search"
+        value=search || ""
+        placeholder="Tìm theo tên, email, SĐT..."
+        class="px-4 py-2 border border-n-200 rounded-xl bg-white text-sm"
+      )
+      button(type="submit" class="btn-2 py-2 px-4 text-sm cursor-pointer border-0") Tìm kiếm
+
+  .card.bg-white.rounded-xl.shadow-sm.border.border-n-200.overflow-hidden
+    table.table-admin
+      thead
+        tr
+          th STT
+          th Họ tên khách hàng
+          th Email
+          th Số điện thoại
+          th Số lượng thú cưng
+          th Trạng thái
+          th Hành động
+      tbody
+        if customers && customers.length > 0
+          each customer, index in customers
+            - var currentPage = pagination.currentPage || 1
+            - var limit = 5
+            tr
+              td.font-semibold #{(currentPage - 1) * limit + index + 1}
+              td.font-semibold.text-n-800 #{customer.fullName}
+              td.text-n-600 #{customer.email}
+              td.text-n-600 #{customer.phone}
+              td
+                span(class="px-3 py-1 rounded-lg bg-p-50 border border-n-200 font-semibold text-p-700")
+                  | #{customer.petCount} thú cưng
+              td(style="white-space: nowrap;")
+                if customer.status === "active"
+                  span(
+                    style="background-color: #16a34a; color: white;"
+                    class="px-3 py-2 rounded-lg text-xs font-semibold inline-block"
+                  ) Hoạt động
+                else
+                  span(
+                    style="background-color: #d14b43; color: white;"
+                    class="px-3 py-2 rounded-lg text-xs font-semibold inline-block"
+                  ) Đã khóa
+              td(style="white-space: nowrap;")
+                .flex.items-center.gap-2
+                  a(
+                    href=`/admin/pets/detail/${customer.id}`
+                    class="px-3 py-1.5 bg-p-100 text-p-700 rounded-lg font-semibold hover:bg-p-500 hover:text-white no-underline"
+                  ) Chi tiết
+
+                  if canManage
+                    a(
+                      href=`/admin/pets/edit/${customer.id}`
+                      class="px-3 py-1.5 bg-p-100 text-p-700 rounded-lg font-semibold hover:bg-p-500 hover:text-white no-underline"
+                    ) Sửa
+
+                    form(
+                      action=`/admin/pets/status/${customer.id}`
+                      method="POST"
+                      class="inline-block"
+                    )
+                      button(
+                        type="submit"
+                        class="px-3 py-1.5 bg-p-100 text-p-700 rounded-lg text-xs font-semibold hover:bg-p-500 hover:text-white cursor-pointer border-0"
+                      ) #{customer.status === "active" ? "Khóa" : "Mở khóa"}
+
+                    form(
+                      action=`/admin/pets/delete/${customer.id}`
+                      method="POST"
+                      class="inline-block"
+                    )
+                      button(
+                        type="button"
+                        button-delete
+                        class="px-3 py-1.5 bg-red-100 text-danger-500 rounded-lg text-xs font-semibold hover:bg-red-200 transition-colors cursor-pointer border-0"
+                      ) Xóa
+        else
+          tr
+            td(colspan="7" class="text-center py-8 text-n-500")
+              | Không tìm thấy khách hàng nào.
+
+  +pagination(pagination)

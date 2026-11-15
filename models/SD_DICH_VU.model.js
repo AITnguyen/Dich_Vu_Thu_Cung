@@ -10,6 +10,10 @@ module.exports.SD_DICH_VU = async () => {
     SDDV_SOLUONG INT DEFAULT 1,
     SDDV_NGAYSUDUNG DATETIME DEFAULT CURRENT_TIMESTAMP,
     SDDV_THANHTIEN DECIMAL(10, 2),
+    SDDV_TRANGTHAI_DAT VARCHAR(50) DEFAULT 'ChoXacNhan',
+    SDDV_PHUONGTHUCTT VARCHAR(50),
+    SDDV_THANHTOAN VARCHAR(50) DEFAULT 'ChuaThanhToan',
+    SDDV_MAKHOAN VARCHAR(100),
     FOREIGN KEY (TN_ID) REFERENCES THU_NUOI(TN_ID) ON DELETE CASCADE,
     FOREIGN KEY (DV_ID) REFERENCES DICH_VU(DV_ID) ON DELETE CASCADE,
     FOREIGN KEY (NV_ID) REFERENCES NHAN_VIEN(NV_ID) ON DELETE SET NULL
@@ -17,6 +21,15 @@ module.exports.SD_DICH_VU = async () => {
   `;
   try {
     await db.query(q);
+    const alterQueries = [
+      "ALTER TABLE SU_DUNG_DICH_VU ADD COLUMN SDDV_TRANGTHAI_DAT VARCHAR(50) DEFAULT 'ChoXacNhan'",
+      "ALTER TABLE SU_DUNG_DICH_VU ADD COLUMN SDDV_PHUONGTHUCTT VARCHAR(50)",
+      "ALTER TABLE SU_DUNG_DICH_VU ADD COLUMN SDDV_THANHTOAN VARCHAR(50) DEFAULT 'ChuaThanhToan'",
+      "ALTER TABLE SU_DUNG_DICH_VU ADD COLUMN SDDV_MAKHOAN VARCHAR(100)",
+    ];
+    for (const sql of alterQueries) {
+      await db.query(sql).catch(() => {});
+    }
     console.log("Tao bang SD_DICH_VU thanh cong");
   } catch (error) {
     console.log("Tao bang SD_DICH_VU that bai");

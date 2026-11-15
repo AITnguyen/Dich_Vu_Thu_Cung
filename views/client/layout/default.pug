@@ -5,10 +5,11 @@ html(lang="vi")
     meta(name="viewport" content="width=device-width, initial-scale=1.0")
     title #{pageTitle}
     link(rel="stylesheet", href="/css/output.css")
-  body 
+  body(class="min-h-screen flex flex-col")
     include ../partial/header.pug
 
-    block main
+    div(class="flex-1")
+      block main
 
     include ../partial/footer.pug
     

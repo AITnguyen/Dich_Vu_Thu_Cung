@@ -70,7 +70,6 @@ module.exports.signinPost = async (req, res) => {
       expiresAt: Date.now() + tokens.expires_in * 1000,
     });
 
-    req.flash("success", "Đăng nhập thành công.");
     return res.redirect("/admin/dashboard");
   } catch (error) {
     if (refreshToken) await keycloak.logout(refreshToken).catch(() => {});

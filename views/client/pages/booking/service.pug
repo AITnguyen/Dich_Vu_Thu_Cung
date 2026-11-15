@@ -1,72 +1,141 @@
 extends ../../layout/default.pug
+include ../../mixin/alert.pug
 
 block main
+  +errorAlert(3000)
+  +successAlert(3000)
+
   main(class="mx-auto my-10 max-w-2xl px-4")
-    div(class="rounded-2xl bg-white p-6 shadow")
-      h1(class="text-2xl font-bold text-[#4A3525]") Đặt lịch dịch vụ
-      p(class="mt-2 text-gray-700")= service.DV_TEN
-      p(class="mt-1 font-semibold text-[#4A3525]") #{price}đ / lượt
+    div(class="rounded-2xl bg-white p-6 shadow border border-n-200")
+      div(class="flex items-center justify-between gap-4 border-b border-n-100 pb-4")
+        div
+          h1(class="text-2xl font-bold text-[#4A3525]") Đặt lịch dịch vụ
+          p(class="mt-1 text-lg font-semibold text-n-800")= service.DV_TEN
+          p(class="mt-1 font-bold text-p-700") #{price} VND / lượt
+        a(
+          href=`/services/detail/${service.DV_ID}`
+          class="btn no-underline text-sm shrink-0"
+        ) Xem chi tiết
 
       if errorMessage
         div(class="mt-5 rounded-lg bg-red-100 p-3 text-red-800")= errorMessage
 
-      if !pets.length
-        div(class="mt-5 rounded-lg bg-amber-100 p-4 text-amber-900")
-          | Tài khoản chưa có thú cưng đã đăng ký. Hãy thêm thú cưng trước khi đặt lịch.
-      else
-        form(
-          action=`/booking/services/${service.DV_ID}`
-          method="POST"
-          class="mt-6 space-y-5"
-        )
+      form(
+        action=`/booking/services/${service.DV_ID}`
+        method="POST"
+        class="mt-6 space-y-5"
+      )
+        if pets && pets.length
           div
-            label(class="mb-1 block font-semibold" for="petId") Thú cưng
+            div(class="mb-1 flex items-center justify-between")
+              label(class="font-semibold" for="petId") Chọn thú cưng của bạn
+              a(href="/user/info#pets" class="text-xs font-semibold text-p-700 hover:underline") + Quản lý thú cưng ở hồ sơ
             select(
               id="petId"
               name="petId"
-              required
-              class="w-full rounded-lg border p-3"
+              class="w-full rounded-lg border border-n-200 p-3"
+              onchange="document.getElementById('newPetFields').style.display = this.value === 'new' ? 'block' : 'none'"
             )
-              option(value="") Chọn thú cưng
               each pet in pets
-                option(value=pet.id)= pet.name
+                option(value=pet.id)= pet.label || pet.name
+              option(value="new") + Thêm thú cưng mới ngay tại đây
+        else
+          input(type="hidden" name="petId" value="new")
+          div(class="rounded-lg bg-amber-50 border border-n-200 p-3 text-sm text-n-800")
+            | Bạn chưa có thú cưng trong hồ sơ. Bạn có thể nhập nhanh bên dưới hoặc 
+            a(href="/user/info#pets" class="font-semibold text-p-700 underline") thêm trước trong Thông tin cá nhân
+            | .
 
+        div(
+          id="newPetFields"
+          style=(pets && pets.length ? "display:none;" : "display:block;")
+          class="rounded-xl bg-p-50 p-4 border border-n-200 space-y-3"
+        )
+          p(class="font-semibold text-n-800") Thông tin thú cưng mới
           div
-            label(class="mb-1 block font-semibold" for="date") Ngày hẹn
+            label(class="mb-1 block text-sm font-medium" for="newPetName") Tên thú cưng *
             input(
-              id="date"
-              type="date"
-              name="date"
-              min=today
-              required
-              class="w-full rounded-lg border p-3"
+              id="newPetName"
+              type="text"
+              name="newPetName"
+              placeholder="Ví dụ: Miu, Lu, Bông..."
+              class="w-full rounded-lg border border-n-200 bg-white p-3"
+            )
+          div(class="grid grid-cols-1 sm:grid-cols-2 gap-3")
+            div
+              label(class="mb-1 block text-sm font-medium" for="newPetAge") Tuổi (năm)
+              input(
+                id="newPetAge"
+                type="number"
+                name="newPetAge"
+                min="0"
+                step="1"
+                placeholder="Ví dụ: 2"
+                class="w-full rounded-lg border border-n-200 bg-white p-3"
+              )
+            div
+              label(class="mb-1 block text-sm font-medium" for="newPetWeight") Cân nặng (kg)
+              input(
+                id="newPetWeight"
+                type="number"
+                name="newPetWeight"
+                min="0"
+                step="0.1"
+                placeholder="Ví dụ: 4.5"
+                class="w-full rounded-lg border border-n-200 bg-white p-3"
+              )
+          div
+            label(class="mb-1 block text-sm font-medium" for="newPetNote") Ghi chú tình trạng
+            input(
+              id="newPetNote"
+              type="text"
+              name="newPetNote"
+              placeholder="Lưu ý về sức khỏe hoặc tính cách thú cưng (nếu có)"
+              class="w-full rounded-lg border border-n-200 bg-white p-3"
             )
 
-          div
-            label(class="mb-1 block font-semibold" for="time") Giờ hẹn
-            select(
-              id="time"
-              name="time"
-              required
-              class="w-full rounded-lg border p-3"
-            )
-              option(value="") Chọn giờ
-              each time in timeSlots
-                option(value=time)= time
+        div
+          label(class="mb-1 block font-semibold" for="date") Ngày hẹn
+          input(
+            id="date"
+            type="date"
+            name="date"
+            min=today
+            value=today
+            required
+            class="w-full rounded-lg border border-n-200 p-3"
+          )
 
-          div
-            p(class="mb-2 font-semibold") Cách thanh toán
-            label(class="mr-5 inline-flex items-center gap-2")
-              input(type="radio" name="paymentMethod" value="TienMat" required)
-              span Thanh toán trực tiếp
-            label(class="inline-flex items-center gap-2")
-              input(type="radio" name="paymentMethod" value="SePay" required)
-              span Thanh toán online qua SePay
+        div
+          label(class="mb-1 block font-semibold" for="time") Giờ hẹn
+          select(
+            id="time"
+            name="time"
+            required
+            class="w-full rounded-lg border border-n-200 p-3"
+          )
+            option(value="") Chọn giờ
+            each time in timeSlots
+              option(value=time)= time
 
-          p(class="text-sm text-gray-600")
-            | Lịch sẽ chờ quản trị viên xác nhận. Nếu chọn SePay, bạn thanh toán sau khi lịch được duyệt.
+        div
+          p(class="mb-2 font-semibold") Cách thanh toán
+          label(class="mr-5 inline-flex items-center gap-2")
+            input(type="radio" name="paymentMethod" value="TienMat" checked required)
+            span Thanh toán trực tiếp
+          label(class="inline-flex items-center gap-2")
+            input(type="radio" name="paymentMethod" value="SePay" required)
+            span Thanh toán online qua SePay
 
-          button(
-            type="submit"
-            class="w-full rounded-xl bg-[#4A3525] p-3 font-semibold text-white"
-          ) Gửi yêu cầu đặt lịch
+        p(class="text-sm text-gray-600")
+          | Lịch sẽ chờ quản trị viên xác nhận. Nếu chọn SePay, bạn thanh toán sau khi lịch được duyệt.
+
+        button(
+          type="submit"
+          class="w-full rounded-xl bg-[#4A3525] p-3 font-semibold text-white cursor-pointer hover:bg-p-700 transition"
+        ) Gửi yêu cầu đặt lịch
+
+        a(
+          href="/services"
+          class="block w-full rounded-xl border border-n-200 p-3 text-center font-semibold text-n-800 no-underline hover:bg-p-50 transition"
+        ) Hủy

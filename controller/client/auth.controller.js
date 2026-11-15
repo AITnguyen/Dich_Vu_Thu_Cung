@@ -37,7 +37,7 @@ module.exports.signinPost = async (req, res) => {
     if (!user || user.KH_TRANGTHAI !== "active") {
       req.flash(
         "error",
-        "Email hoặc mật khẩu không đúng, hoặc tài khoản đã khóa.",
+        "Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.",
       );
       return res.redirect("/auth/signin");
     }

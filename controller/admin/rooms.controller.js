@@ -80,28 +80,45 @@ module.exports.index = async (req, res) => {
     const skip = (currentPage - 1) * PAGE_SIZE;
 
     const queryParams = [];
-    let query = "SELECT * FROM PHONG WHERE 1=1";
+    let query = `
+      SELECT p.*,
+        (
+          SELECT COUNT(*)
+          FROM SU_DUNG_PHONG s
+          WHERE s.PHONG_ID = p.PHONG_ID
+            AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
+            AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+            AND COALESCE(s.SDP_TRANGTHAI, 'DangThue') != 'DaTra'
+        ) AS occupiedCount
+      FROM PHONG p
+      WHERE 1=1
+    `;
 
     if (currentStatus) {
-      query += " AND PHONG_TRANGTHAI = ?";
+      query += " AND p.PHONG_TRANGTHAI = ?";
       queryParams.push(currentStatus);
     }
 
-    query += " ORDER BY PHONG_ID DESC LIMIT ? OFFSET ?";
+    query += " ORDER BY p.PHONG_ID DESC LIMIT ? OFFSET ?";
     queryParams.push(PAGE_SIZE, skip);
 
     const [rows] = await db.query(query, queryParams);
 
-    const rooms = rows.map((item) => ({
-      id: item.PHONG_ID,
-      name: item.PHONG_TEN,
-      capacity: item.PHONG_SL,
-      price: `${Number(item.PHONG_GIANGAY || 0).toLocaleString("vi-VN")}đ`,
-      status: item.PHONG_TRANGTHAI,
-      description: item.PHONG_MOTA,
-      thumbnail: item.PHONG_ANH || "/image/thumbnail.jpg",
-      createdAt: item.PHONG_NGAYTAO,
-    }));
+    const rooms = rows.map((item) => {
+      const capacity = Number(item.PHONG_SL || 0);
+      const occupied = Math.min(capacity, Number(item.occupiedCount || 0));
+      return {
+        id: item.PHONG_ID,
+        name: item.PHONG_TEN,
+        capacity,
+        occupied,
+        price: `${Number(item.PHONG_GIANGAY || 0).toLocaleString("vi-VN")}đ`,
+        status: item.PHONG_TRANGTHAI,
+        description: item.PHONG_MOTA,
+        thumbnail: item.PHONG_ANH || "/image/thumbnail.jpg",
+        createdAt: item.PHONG_NGAYTAO,
+      };
+    });
 
     const filterStatus = [
       { name: "Tất cả", value: "", selected: currentStatus === "" },
@@ -311,9 +328,20 @@ module.exports.detail = async (req, res) => {
       return res.redirect("/admin/rooms");
     }
 
-    const [rows] = await db.query("SELECT * FROM PHONG WHERE PHONG_ID = ?", [
-      id,
-    ]);
+    const [rows] = await db.query(
+      `SELECT p.*,
+        (
+          SELECT COUNT(*)
+          FROM SU_DUNG_PHONG s
+          WHERE s.PHONG_ID = p.PHONG_ID
+            AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
+            AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+            AND COALESCE(s.SDP_TRANGTHAI, 'DangThue') != 'DaTra'
+        ) AS occupiedCount
+       FROM PHONG p
+       WHERE p.PHONG_ID = ?`,
+      [id],
+    );
 
     if (rows.length === 0) {
       req.flash("error", "Không tìm thấy phòng lưu trú.");
@@ -321,6 +349,10 @@ module.exports.detail = async (req, res) => {
     }
 
     const room = rows[0];
+    room.occupied = Math.min(
+      Number(room.PHONG_SL || 0),
+      Number(room.occupiedCount || 0),
+    );
     const formattedPrice = `${Number(room.PHONG_GIANGAY || 0).toLocaleString("vi-VN")}đ`;
 
     res.render("admin/pages/rooms/detail", {

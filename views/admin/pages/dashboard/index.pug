@@ -1,6 +1,56 @@
 extends ../../layout/default.pug
 
 block main
-    div(class="bg-white p-6 rounded-xl shadow-sm border border-gray-200")
-        h2(class="text-2xl font-bold text-gray-800 mb-2") Chào mừng đến với trang tổng quan PetCare!
-        p(class="text-gray-600") Đây là khu vực hiển thị dữ liệu thống kê và quản lý hệ thống.
+  div(class="max-w-4xl mx-auto space-y-6")
+    //- Khối chào mừng + Avatar + Chức vụ
+    div(class="bg-white p-6 rounded-2xl shadow-sm border border-n-200 flex flex-wrap items-center gap-6")
+      img(
+        src=profile.avatar
+        alt=profile.fullName
+        style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover;"
+        class="border-2 border-p-500 shadow-sm shrink-0"
+      )
+
+      div(class="flex flex-col gap-2")
+        div(class="flex flex-wrap items-center gap-3")
+          h2(class="text-2xl font-bold text-n-800")= profile.fullName
+          span(
+            class="px-3 py-1 rounded-full text-xs font-bold bg-p-100 text-p-700 border border-n-200"
+          )= profile.roleTitle
+
+        p(class="text-sm text-n-500")= profile.email
+        div(class="flex items-center gap-2 text-xs font-semibold")
+          if profile.isActive
+            span(style="color: #16a34a;") ● #{profile.status}
+          else
+            span(class="text-danger-500") ● #{profile.status}
+
+    //- Khối thông tin chi tiết của tài khoản đang đăng nhập
+    div(class="bg-white p-6 rounded-2xl shadow-sm border border-n-200")
+      h3(class="text-lg font-bold text-n-800 mb-4 border-b border-n-100 pb-3")
+        | Thông tin tài khoản
+
+      div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+        div(class="bg-p-50 rounded-xl p-4 border border-n-200")
+          p(class="text-sm text-n-500 mb-1") Họ và tên
+          p(class="text-lg font-semibold text-n-800")= profile.fullName
+
+        div(class="bg-p-50 rounded-xl p-4 border border-n-200")
+          p(class="text-sm text-n-500 mb-1") Chức vụ
+          p(class="text-lg font-semibold text-p-700")= profile.roleTitle
+
+        div(class="bg-p-50 rounded-xl p-4 border border-n-200")
+          p(class="text-sm text-n-500 mb-1") Email đăng nhập
+          p(class="text-lg font-semibold text-n-800")= profile.email
+
+        div(class="bg-p-50 rounded-xl p-4 border border-n-200")
+          p(class="text-sm text-n-500 mb-1") Số điện thoại
+          p(class="text-lg font-semibold text-n-800")= profile.phone
+
+        div(class="bg-p-50 rounded-xl p-4 border border-n-200")
+          p(class="text-sm text-n-500 mb-1") Địa chỉ
+          p(class="text-lg font-semibold text-n-800")= profile.address
+
+        div(class="bg-p-50 rounded-xl p-4 border border-n-200")
+          p(class="text-sm text-n-500 mb-1") Ngày tham gia
+          p(class="text-lg font-semibold text-n-800")= profile.createdAt

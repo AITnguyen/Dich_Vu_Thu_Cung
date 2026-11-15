@@ -39,60 +39,29 @@ block main
                 div 
                     a(href="/services" class="btn text-lg") Xem tất cả 
 
-            div(class="grid grid-cols-3 gap-3")
-                div(class="border border-n-200 rounded-2xl bg-white overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-n-200")
-                    div
-                        img(src="/image/thumbnail.jpg" alt="Tắm & Spa" class="h-[250px] w-full object-cover rounded-t-2xl") 
-                    div(class="flex flex-col gap-3 p-4")
-                        h3(class="font-inter text-n-800 text-xl font-bold") Combo Tắm & Spa Toàn Diện
-                        div(class="flex items-center gap-2 text-n-500") 
-                            i(class="fa-solid fa-paw")
-                            span Dành cho Chó & Mèo
-                        div(class="flex items-center gap-2 text-n-500") 
-                            i(class="fa-solid fa-location-dot") 
-                            span Chi nhánh Ninh Kiều, Cần Thơ
-                        div(class="flex items-center justify-between")  
-                            h2(class="font-inter text-p-700 text-lg font-bold") 150.000 VND / lượt
-                            a(href="/services/detail" class="btn") Chi tiết
-                        
-                        div(class="bg-p-700 p-1 rounded-full mt-2")
-                            a(href="/services/booking" class="btn-2 w-full rounded-full") Đặt Lịch Ngay
-
-                div(class="border border-n-200 rounded-2xl bg-white overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-n-200")
-                    div
-                        img(src="/image/thumbnail.jpg" alt="Cắt tỉa lông" class="h-[250px] w-full object-cover rounded-t-2xl") 
-                    div(class="flex flex-col gap-3 p-4")
-                        h3(class="font-inter text-n-800 text-xl font-bold") Cắt Tỉa & Tạo Kiểu Lông
-                        div(class="flex items-center gap-2 text-n-500") 
-                            i(class="fa-solid fa-scissors")
-                            span Tạo kiểu nghệ thuật
-                        div(class="flex items-center gap-2 text-n-500") 
-                            i(class="fa-solid fa-location-dot") 
-                            span Chi nhánh Ninh Kiều, Cần Thơ
-                        div(class="flex items-center justify-between")  
-                            h2(class="font-inter text-p-700 text-lg font-bold") 250.000 VND / lượt
-                            a(href="/services/detail" class="btn") Chi tiết
-                        
-                        div(class="bg-p-700 p-1 rounded-full mt-2")
-                            a(href="/services/booking" class="btn-2 w-full rounded-full") Đặt Lịch Ngay
-
-                div(class="border border-n-200 rounded-2xl bg-white overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-n-200")
-                    div
-                        img(src="/image/thumbnail.jpg" alt="Khám sức khỏe" class="h-[250px] w-full object-cover rounded-t-2xl") 
-                    div(class="flex flex-col gap-3 p-4")
-                        h3(class="font-inter text-n-800 text-xl font-bold") Khám Sức Khỏe Tổng Quát
-                        div(class="flex items-center gap-2 text-n-500") 
-                            i(class="fa-solid fa-stethoscope")
-                            span Bác sĩ thú y kinh nghiệm
-                        div(class="flex items-center gap-2 text-n-500") 
-                            i(class="fa-solid fa-location-dot") 
-                            span Chi nhánh Ninh Kiều, Cần Thơ
-                        div(class="flex items-center justify-between")  
-                            h2(class="font-inter text-p-700 text-lg font-bold") 200.000 VND / lượt
-                            a(href="/services/detail" class="btn") Chi tiết
-                        
-                        div(class="bg-p-700 p-1 rounded-full mt-2")
-                            a(href="/services/booking" class="btn-2 w-full rounded-full") Đặt Lịch Ngay
+            div(class="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch")
+                if services && services.length > 0
+                    each item in services
+                        div(class="border border-n-200 rounded-2xl bg-white overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-n-200 flex flex-col h-full")
+                            div(class="shrink-0")
+                                img(src=item.thumbnail || "/image/thumbnail.jpg" alt=item.title class="h-[250px] w-full object-cover rounded-t-2xl") 
+                            div(class="flex flex-col gap-3 p-6 flex-1 justify-between")
+                                div(class="flex flex-col gap-3 flex-1")
+                                    h3(class="font-inter text-n-800 text-xl font-bold") #{item.title}
+                                    div(class="flex items-start gap-2 text-n-500 min-h-[48px]") 
+                                        i(class="fa-solid fa-paw mt-1 shrink-0")
+                                        span #{item.category || "Dành cho Thú cưng"}
+                                    div(class="flex items-center gap-2 text-n-500 mt-auto") 
+                                        i(class="fa-solid fa-location-dot shrink-0") 
+                                        span #{item.location || "Chi nhánh Ninh Kiều, Cần Thơ"}
+                                
+                                div(class="mt-auto pt-4 border-t border-n-100 flex flex-col gap-3")
+                                    div(class="flex items-center justify-between gap-2")  
+                                        h2(class="font-inter text-p-700 text-lg font-bold") #{item.price}
+                                        a(href=`/services/detail/${item.id}` class="btn no-underline text-sm") Chi tiết
+                                    a(href=`/booking/services/${item.id}` class="btn-2 w-full rounded-full no-underline text-center") Đặt lịch
+                else
+                    .col-span-3.text-center.py-12.text-n-500 Hiện chưa có dịch vụ nổi bật nào.
 
     section#promise.mb-20
         .bg-p-50.py-8

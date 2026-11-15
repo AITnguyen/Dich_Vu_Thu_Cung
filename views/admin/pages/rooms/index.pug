@@ -50,7 +50,7 @@ block main
                   class="rounded-lg border border-n-200"
                 )
               td.font-semibold.text-n-800 #{room.name}
-              td.text-n-600 #{room.capacity} thú cưng
+              td.text-n-600 #{room.occupied}/#{room.capacity} thú cưng
               td.text-p-500.font-semibold #{room.price}
               td(style="white-space: nowrap;")
                 if room.status === "active"

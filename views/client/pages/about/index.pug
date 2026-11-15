@@ -1,0 +1,78 @@
+extends ../../layout/default.pug
+
+block main
+  .container.my-16
+    div(class="flex flex-col gap-20")
+
+      //- Hàng 1: Trái là nội dung - Phải là ảnh
+      div(class="grid grid-cols-1 md:grid-cols-2 items-center gap-16")
+        div(class="flex flex-col gap-5")
+          p(class="text-p-500 text-sm uppercase font-bold tracking-wider") PetCare &bull; Về Chúng Tôi
+          h1(class="font-lobster text-n-800 text-4xl leading-tight")
+            | Chăm sóc thú cưng bằng cả sự tận tâm
+          p(class="text-n-500 text-base leading-7")
+            | PetCare được thành lập tại Cần Thơ với mong muốn mang đến một không gian chăm sóc sức khỏe, làm đẹp và lưu trú an toàn, ấm áp cho chó mèo. Chúng tôi luôn xem mỗi bé thú cưng như một người bạn nhỏ trong gia đình.
+          p(class="text-n-500 text-base leading-7")
+            | Từ những buổi tắm sấy thư giãn, cắt tỉa lông gọn gàng cho đến kiểm tra sức khỏe định kỳ, mọi quy trình đều được thực hiện nhẹ nhàng và chu đáo.
+          div(class="pt-2")
+            a(href="/services" class="btn-2 rounded-full no-underline")
+              span Khám phá dịch vụ
+              i(class="fa-solid fa-arrow-right-long")
+
+        div
+          img(
+            src="/image/thumbnail.jpg"
+            alt="Về PetCare"
+            class="h-[340px] w-full rounded-2xl object-cover shadow-xl transition-all duration-300 hover:-translate-y-1"
+          )
+
+      //- Hàng 2: Trái là ảnh - Phải là nội dung
+      div(class="grid grid-cols-1 md:grid-cols-2 items-center gap-16")
+        div
+          img(
+            src="https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=900&q=80"
+            alt="Không gian lưu trú PetCare"
+            class="h-[340px] w-full rounded-2xl object-cover shadow-xl transition-all duration-300 hover:-translate-y-1"
+          )
+
+        div(class="flex flex-col gap-5")
+          p(class="text-p-500 text-sm uppercase font-bold tracking-wider") Không Gian & Phòng Lưu Trú
+          h2(class="font-lobster text-n-800 text-4xl leading-tight")
+            | Ngôi nhà thứ hai sạch sẽ và thoáng mát
+          p(class="text-n-500 text-base leading-7")
+            | Khi bạn bận công tác hay đi du lịch xa, hệ thống phòng lưu trú của PetCare luôn sẵn sàng đón các bé với phòng ốc sạch sẽ, khử khuẩn mỗi ngày và giới hạn số lượng rõ ràng.
+          p(class="text-n-500 text-base leading-7")
+            | Đội ngũ nhân viên túc trực theo dõi bữa ăn, giấc ngủ và giờ vận động để thú cưng luôn vui vẻ, khỏe mạnh trong suốt thời gian lưu trú.
+          div(class="pt-2")
+            a(href="/rooms" class="btn-2 rounded-full no-underline")
+              span Xem phòng lưu trú
+              i(class="fa-solid fa-arrow-right-long")
+
+      //- Hàng 3: Trái là nội dung - Phải là ảnh
+      div(class="grid grid-cols-1 md:grid-cols-2 items-center gap-16")
+        div(class="flex flex-col gap-5")
+          p(class="text-p-500 text-sm uppercase font-bold tracking-wider") Đặt Lịch & Liên Hệ
+          h2(class="font-lobster text-n-800 text-4xl leading-tight")
+            | Đặt lịch nhanh chóng, chi phí minh bạch
+          p(class="text-n-500 text-base leading-7")
+            | Mọi bảng giá dịch vụ và tình trạng phòng trống đều được cập nhật trực tiếp trên website. Chỉ với vài thao tác đơn giản, bạn có thể chủ động đặt lịch hẹn trước mà không cần chờ đợi.
+          div(class="flex flex-col gap-2 text-n-500 text-base pt-1")
+            p
+              i(class="fa-solid fa-location-dot text-p-700 me-2")
+              strong(class="text-n-800") Địa điểm: 
+              span Quận Ninh Kiều, TP. Cần Thơ
+            p
+              i(class="fa-solid fa-envelope text-p-700 me-2")
+              strong(class="text-n-800") Email hỗ trợ: 
+              span support@petcare.vn
+            p
+              i(class="fa-solid fa-clock text-p-700 me-2")
+              strong(class="text-n-800") Giờ mở cửa: 
+              span 08:00 – 20:00 (Mỗi ngày)
+
+        div
+          img(
+            src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=900&q=80"
+            alt="Đặt lịch PetCare"
+            class="h-[340px] w-full rounded-2xl object-cover shadow-xl transition-all duration-300 hover:-translate-y-1"
+          )

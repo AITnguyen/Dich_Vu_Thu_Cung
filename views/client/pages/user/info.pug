@@ -1,28 +1,162 @@
 extends ../../layout/default.pug
+include ../../mixin/alert.pug
 
 block main
-  div(class="max-w-4xl mx-auto my-10 p-6 bg-white shadow-md rounded-2xl border border-gray-100")
-    h1(class="text-2xl font-bold text-[#4A3525] mb-6 border-b pb-3") Thông tin tài khoản
+  +errorAlert(3000)
+  +successAlert(3000)
 
-    div(class="space-y-4")
-      div(class="flex items-center")
-        span(class="w-36 font-semibold text-gray-600") Họ và tên:
-        span(class="text-gray-800 font-medium") #{user.fullName}
+  div(class="max-w-4xl mx-auto my-10 px-4 space-y-8")
+    //- Khối 1: Thông tin cá nhân
+    div(class="p-6 bg-white shadow-md rounded-2xl border border-n-200")
+      h1(class="text-2xl font-bold text-[#4A3525] mb-6 border-b border-n-100 pb-3") Thông tin tài khoản
 
-      div(class="flex items-center")
-        span(class="w-36 font-semibold text-gray-600") Email:
-        span(class="text-gray-800 font-medium") #{user.email}
+      if errorMessage
+        div(class="mb-4 rounded-lg bg-red-100 p-3 text-red-800")= errorMessage
+      if successMessage
+        div(class="mb-4 rounded-lg bg-green-100 p-3 text-green-800")= successMessage
 
-      div(class="flex items-center")
-        span(class="w-36 font-semibold text-gray-600") Số điện thoại:
-        span(class="text-gray-800 font-medium") #{user.phone || 'Chưa cập nhật'}
+      div(class="space-y-4")
+        div(class="flex items-center")
+          span(class="w-36 font-semibold text-gray-600") Họ và tên:
+          span(class="text-gray-800 font-medium") #{user.fullName}
 
-    div(class="mt-8 flex space-x-4")
-      a(
-        href="/user/edit"
-        class="px-5 py-2.5 bg-[#4A3525] text-white rounded-xl hover:bg-[#38281c] transition font-medium text-sm"
-      ) Chỉnh sửa thông tin
-      a(
-        href="/user/reset-password"
-        class="px-5 py-2.5 border border-[#4A3525] text-[#4A3525] rounded-xl hover:bg-amber-50 transition font-medium text-sm"
-      ) Đổi mật khẩu
+        div(class="flex items-center")
+          span(class="w-36 font-semibold text-gray-600") Email:
+          span(class="text-gray-800 font-medium") #{user.email}
+
+        div(class="flex items-center")
+          span(class="w-36 font-semibold text-gray-600") Số điện thoại:
+          span(class="text-gray-800 font-medium") #{user.phone || 'Chưa cập nhật'}
+
+      div(class="mt-8 flex flex-wrap gap-4")
+        a(
+          href="/user/edit"
+          class="px-5 py-2.5 bg-[#4A3525] text-white rounded-xl hover:bg-[#38281c] transition font-medium text-sm no-underline"
+        ) Chỉnh sửa thông tin
+        a(
+          href="/user/reset-password"
+          class="px-5 py-2.5 border border-[#4A3525] text-[#4A3525] rounded-xl hover:bg-amber-50 transition font-medium text-sm no-underline"
+        ) Đổi mật khẩu
+
+    //- Khối 2: Danh sách thú cưng & Thêm thú cưng mới
+    div#pets(class="p-6 bg-white shadow-md rounded-2xl border border-n-200")
+      div(class="flex items-center justify-between border-b border-n-100 pb-3 mb-6")
+        div
+          h2(class="text-2xl font-bold text-[#4A3525]") Thú cưng của tôi
+          p(class="text-sm text-n-500 mt-1") Thêm trước danh sách thú cưng để chọn nhanh khi đặt lịch dịch vụ và phòng lưu trú.
+        span(class="px-3 py-1 rounded-full bg-p-50 border border-n-200 text-sm font-semibold text-p-700")
+          | #{pets ? pets.length : 0} thú cưng
+
+      //- Danh sách thú cưng đã thêm
+      if pets && pets.length > 0
+        div(class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8")
+          each pet in pets
+            div(class="bg-p-50 rounded-xl p-4 border border-n-200 flex flex-col justify-between gap-3")
+              div
+                div(class="flex items-center justify-between gap-2")
+                  h3(class="text-lg font-bold text-n-800 flex items-center gap-2")
+                    i(class="fa-solid fa-paw text-p-500")
+                    span= pet.name
+                  if pet.species || pet.breed
+                    span(class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white border border-n-200 text-p-700")
+                      | #{pet.species}#{pet.breed && pet.breed !== pet.species ? ` • ${pet.breed}` : ""}
+
+                div(class="mt-2 text-sm text-n-500 space-y-1")
+                  p
+                    strong(class="text-n-800") Tuổi: 
+                    | #{pet.age !== null && pet.age !== undefined ? `${pet.age} năm` : "Chưa cập nhật"}
+                    |  &bull; 
+                    strong(class="text-n-800") Cân nặng: 
+                    | #{pet.weight !== null && pet.weight !== undefined ? `${pet.weight} kg` : "Chưa cập nhật"}
+                  if pet.note
+                    p
+                      strong(class="text-n-800") Ghi chú: 
+                      | #{pet.note}
+
+              div(class="flex justify-end pt-2 border-t border-n-100")
+                form(action=`/user/pets/${pet.id}/delete` method="POST")
+                  button(
+                    type="submit"
+                    class="text-xs font-semibold text-danger-500 hover:underline bg-transparent border-0 cursor-pointer"
+                  ) Xóa thú cưng
+      else
+        div(class="mb-8 rounded-xl bg-p-50 p-5 border border-n-200 text-center text-n-500")
+          | Bạn chưa đăng ký thú cưng nào. Hãy thêm thú cưng ở biểu mẫu bên dưới để đặt lịch nhanh chóng!
+
+      //- Form thêm thú cưng mới
+      div(class="border-t border-n-100 pt-6")
+        h3(class="text-lg font-bold text-[#4A3525] mb-4") + Thêm thú cưng mới
+        form(action="/user/pets" method="POST" class="space-y-4")
+          div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+            div
+              label(class="mb-1 block text-sm font-semibold text-n-800" for="petName") Tên thú cưng *
+              input(
+                id="petName"
+                type="text"
+                name="name"
+                required
+                placeholder="Ví dụ: Miu, Lu, Bông..."
+                class="w-full rounded-xl border border-n-200 p-3 bg-white"
+              )
+
+            div
+              label(class="mb-1 block text-sm font-semibold text-n-800" for="petSpecies") Loài thú cưng
+              select(
+                id="petSpecies"
+                name="species"
+                class="w-full rounded-xl border border-n-200 p-3 bg-white"
+              )
+                option(value="Chó") Chó
+                option(value="Mèo") Mèo
+                option(value="Khác") Khác
+
+            div
+              label(class="mb-1 block text-sm font-semibold text-n-800" for="petBreed") Giống thú cưng
+              input(
+                id="petBreed"
+                type="text"
+                name="breed"
+                placeholder="Ví dụ: Poodle, Corgi, Mèo Anh lông ngắn..."
+                class="w-full rounded-xl border border-n-200 p-3 bg-white"
+              )
+
+            div(class="grid grid-cols-2 gap-3")
+              div
+                label(class="mb-1 block text-sm font-semibold text-n-800" for="petAge") Tuổi (năm)
+                input(
+                  id="petAge"
+                  type="number"
+                  name="age"
+                  min="0"
+                  step="1"
+                  placeholder="Ví dụ: 2"
+                  class="w-full rounded-xl border border-n-200 p-3 bg-white"
+                )
+
+              div
+                label(class="mb-1 block text-sm font-semibold text-n-800" for="petWeight") Cân nặng (kg)
+                input(
+                  id="petWeight"
+                  type="number"
+                  name="weight"
+                  min="0"
+                  step="0.1"
+                  placeholder="Ví dụ: 4.5"
+                  class="w-full rounded-xl border border-n-200 p-3 bg-white"
+                )
+
+          div
+            label(class="mb-1 block text-sm font-semibold text-n-800" for="petNote") Ghi chú sức khỏe / Thói quen
+            input(
+              id="petNote"
+              type="text"
+              name="note"
+              placeholder="Ví dụ: Dị ứng thức ăn hải sản, nhát người lạ..."
+              class="w-full rounded-xl border border-n-200 p-3 bg-white"
+            )
+
+          div(class="pt-2")
+            button(
+              type="submit"
+              class="px-6 py-3 bg-[#4A3525] text-white rounded-xl hover:bg-[#38281c] transition font-semibold text-sm cursor-pointer"
+            ) Lưu thú cưng

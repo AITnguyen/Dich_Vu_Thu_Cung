@@ -86,14 +86,72 @@ function pageMessages(req) {
 
 async function loadPets(customerId) {
   const [pets] = await db.query(
-    `SELECT TN_ID, TN_TEN
-     FROM THU_NUOI
-     WHERE KH_ID = ?
-     ORDER BY TN_ID DESC`,
+    `SELECT t.TN_ID, t.TN_TEN, t.TN_TUOI, t.TN_CANNANG,
+            g.GIONG_TEN, g.GIONG_LOAI
+     FROM THU_NUOI t
+     LEFT JOIN GIONG g ON g.GIONG_ID = t.GIONG_ID
+     WHERE t.KH_ID = ?
+     ORDER BY t.TN_ID DESC`,
     [customerId],
   );
 
-  return pets.map((pet) => ({ id: pet.TN_ID, name: pet.TN_TEN }));
+  return pets.map((pet) => {
+    const details = [];
+    if (pet.GIONG_LOAI) details.push(pet.GIONG_LOAI);
+    if (pet.GIONG_TEN && pet.GIONG_TEN !== pet.GIONG_LOAI) {
+      details.push(pet.GIONG_TEN);
+    }
+    if (pet.TN_TUOI !== null && pet.TN_TUOI !== undefined) {
+      details.push(`${pet.TN_TUOI} tuổi`);
+    }
+    if (pet.TN_CANNANG !== null && pet.TN_CANNANG !== undefined) {
+      details.push(`${pet.TN_CANNANG} kg`);
+    }
+
+    return {
+      id: pet.TN_ID,
+      name: pet.TN_TEN,
+      label: details.length
+        ? `${pet.TN_TEN} (${details.join(" • ")})`
+        : pet.TN_TEN,
+    };
+  });
+}
+
+async function resolveOrCreatePet(runner, customerId, body) {
+  const existingPetId = positiveId(body.petId);
+  if (existingPetId && body.petId !== "new") {
+    const [petRows] = await runner.query(
+      "SELECT TN_ID FROM THU_NUOI WHERE TN_ID = ? AND KH_ID = ?",
+      [existingPetId, customerId],
+    );
+    return petRows.length ? existingPetId : null;
+  }
+
+  const newPetName = String(body.newPetName || "").trim();
+  if (!newPetName || newPetName.length > 255) {
+    return null;
+  }
+
+  const rawAge = String(body.newPetAge || "").trim();
+  const rawWeight = String(body.newPetWeight || "").trim();
+  const petAge =
+    rawAge !== "" && Number.isInteger(Number(rawAge)) && Number(rawAge) >= 0
+      ? Number(rawAge)
+      : null;
+  const petWeight =
+    rawWeight !== "" && Number.isFinite(Number(rawWeight)) && Number(rawWeight) >= 0
+      ? Number(rawWeight)
+      : null;
+  const petNote = String(body.newPetNote || "").trim() || null;
+
+  const [result] = await runner.query(
+    `INSERT INTO THU_NUOI (TN_TEN, TN_TUOI, TN_CANNANG, KH_ID, TN_GHICHU)
+     VALUES (?, ?, ?, ?, ?)`,
+    [newPetName, petAge, petWeight, customerId, petNote],
+  );
+
+  return result.insertId || null;
 }
 
 module.exports.serviceForm = async (req, res) => {
@@ -105,7 +163,7 @@ module.exports.serviceForm = async (req, res) => {
     }
 
     const [rows] = await db.query(
-      `SELECT DV_ID, DV_TEN, DV_GIA
+      `SELECT DV_ID, DV_TEN, DV_GIA, DV_MOTA, DV_ANH
        FROM DICH_VU
        WHERE DV_ID = ? AND DV_TRANGTHAI = 'active'`,
       [serviceId],
@@ -134,13 +192,12 @@ module.exports.serviceForm = async (req, res) => {
 
 module.exports.servicePost = async (req, res) => {
   const serviceId = positiveId(req.params.id);
-  const petId = positiveId(req.body.petId);
   const date = String(req.body.date || "");
   const time = String(req.body.time || "");
   const paymentMethod = String(req.body.paymentMethod || "");
 
-  if (!serviceId || !petId || !isIsoDate(date) || date < localToday()) {
-    req.flash("error", "Vui lòng chọn thú cưng và ngày hẹn hợp lệ.");
+  if (!serviceId || !isIsoDate(date) || date < localToday()) {
+    req.flash("error", "Vui lòng chọn ngày hẹn hợp lệ.");
     return res.redirect(`/booking/services/${req.params.id}`);
   }
 
@@ -167,11 +224,6 @@ module.exports.servicePost = async (req, res) => {
   }
 
   try {
-    const [petRows] = await db.query(
-      "SELECT TN_ID FROM THU_NUOI WHERE TN_ID = ? AND KH_ID = ?",
-      [petId, req.authUser.KH_ID],
-    );
-
     const [serviceRows] = await db.query(
       `SELECT DV_ID, DV_GIA
        FROM DICH_VU
@@ -179,8 +231,14 @@ module.exports.servicePost = async (req, res) => {
       [serviceId],
     );
 
-    if (!petRows.length || !serviceRows.length) {
-      req.flash("error", "Thú cưng hoặc dịch vụ không hợp lệ.");
+    if (!serviceRows.length) {
+      req.flash("error", "Dịch vụ không hợp lệ hoặc đã ngừng hoạt động.");
+      return res.redirect("/services");
+    }
+
+    const petId = await resolveOrCreatePet(db, req.authUser.KH_ID, req.body);
+    if (!petId) {
+      req.flash("error", "Vui lòng chọn thú cưng hoặc nhập tên thú cưng mới.");
       return res.redirect(`/booking/services/${serviceId}`);
     }
 
@@ -221,10 +279,21 @@ module.exports.roomForm = async (req, res) => {
       return res.redirect("/rooms");
     }
 
+    const today = localToday();
+
     const [rows] = await db.query(
-      `SELECT PHONG_ID, PHONG_TEN, PHONG_SL, PHONG_GIANGAY
-       FROM PHONG
-       WHERE PHONG_ID = ? AND PHONG_TRANGTHAI = 'active'`,
+      `SELECT p.PHONG_ID, p.PHONG_TEN, p.PHONG_SL, p.PHONG_GIANGAY,
+              p.PHONG_MOTA, p.PHONG_ANH,
+              (
+                SELECT COUNT(*)
+                FROM SU_DUNG_PHONG s
+                WHERE s.PHONG_ID = p.PHONG_ID
+                  AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
+                  AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+                  AND COALESCE(s.SDP_TRANGTHAI, 'DangThue') != 'DaTra'
+              ) AS occupiedCount
+       FROM PHONG p
+       WHERE p.PHONG_ID = ? AND p.PHONG_TRANGTHAI = 'active'`,
       [roomId],
     );
 
@@ -233,12 +302,27 @@ module.exports.roomForm = async (req, res) => {
       return res.redirect("/rooms");
     }
 
+    const room = rows[0];
+    const capacity = Number(room.PHONG_SL || 0);
+    const occupied = Math.min(capacity, Number(room.occupiedCount || 0));
+    const remainingCapacity = Math.max(0, capacity - occupied);
+
+    if (occupied >= capacity) {
+      req.flash(
+        "error",
+        `Phòng "${room.PHONG_TEN}" hiện đã đầy (${occupied}/${capacity} thú cưng), không thể đặt thêm.`,
+      );
+      return res.redirect(`/rooms/detail/${roomId}`);
+    }
+
     res.render("client/pages/booking/room", {
       pageTitle: "Đặt phòng lưu trú",
-      room: rows[0],
-      price: Number(rows[0].PHONG_GIANGAY).toLocaleString("vi-VN"),
+      room,
+      occupied,
+      remainingCapacity,
+      price: Number(room.PHONG_GIANGAY).toLocaleString("vi-VN"),
       pets: await loadPets(req.authUser.KH_ID),
-      today: localToday(),
+      today,
       ...pageMessages(req),
     });
   } catch (error) {
@@ -250,20 +334,18 @@ module.exports.roomForm = async (req, res) => {
 
 module.exports.roomPost = async (req, res) => {
   const roomId = positiveId(req.params.id);
-  const petId = positiveId(req.body.petId);
   const checkIn = String(req.body.checkIn || "");
   const days = Number(req.body.days);
   const paymentMethod = String(req.body.paymentMethod || "");
 
   if (
     !roomId ||
-    !petId ||
     !isIsoDate(checkIn) ||
     checkIn < localToday() ||
     !Number.isInteger(days) ||
     days < 1
   ) {
-    req.flash("error", "Vui lòng nhập thú cưng, ngày nhận và số ngày hợp lệ.");
+    req.flash("error", "Vui lòng nhập ngày nhận và số ngày hợp lệ.");
     return res.redirect(`/booking/rooms/${req.params.id}`);
   }
 
@@ -286,13 +368,33 @@ module.exports.roomPost = async (req, res) => {
       [roomId],
     );
 
-    const [petRows] = await connection.query(
-      "SELECT TN_ID FROM THU_NUOI WHERE TN_ID = ? AND KH_ID = ?",
-      [petId, req.authUser.KH_ID],
+    if (!roomRows.length) {
+      throw new Error("Phòng lưu trú không hợp lệ.");
+    }
+
+    const [activeRows] = await connection.query(
+      `SELECT COUNT(*) AS total
+       FROM SU_DUNG_PHONG
+       WHERE PHONG_ID = ?
+         AND (SDP_NGAYTRA IS NULL OR SDP_NGAYTRA > NOW())
+         AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan')
+             NOT IN ('TuChoi', 'DaHuy', 'Huy')
+         AND COALESCE(SDP_TRANGTHAI, 'DangThue') != 'DaTra'`,
+      [roomId],
     );
 
-    if (!roomRows.length || !petRows.length) {
-      throw new Error("Phòng hoặc thú cưng không hợp lệ.");
+    if (Number(activeRows[0].total) >= Number(roomRows[0].PHONG_SL)) {
+      throw new Error("Phòng lưu trú hiện đã đầy, không thể đặt thêm.");
+    }
+
+    const petId = await resolveOrCreatePet(
+      connection,
+      req.authUser.KH_ID,
+      req.body,
+    );
+
+    if (!petId) {
+      throw new Error("Vui lòng chọn thú cưng hoặc nhập tên thú cưng mới.");
     }
 
     const [overlapRows] = await connection.query(
@@ -300,9 +402,10 @@ module.exports.roomPost = async (req, res) => {
        FROM SU_DUNG_PHONG
        WHERE PHONG_ID = ?
          AND SDP_NGAYNHAN < ?
-         AND SDP_NGAYTRA > ?
+         AND (SDP_NGAYTRA IS NULL OR SDP_NGAYTRA > ?)
          AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan')
-             NOT IN ('TuChoi', 'DaHuy', 'Huy')`,
+             NOT IN ('TuChoi', 'DaHuy', 'Huy')
+         AND COALESCE(SDP_TRANGTHAI, 'DangThue') != 'DaTra'`,
       [roomId, `${checkOut} 00:00:00`, `${checkIn} 00:00:00`],
     );
 

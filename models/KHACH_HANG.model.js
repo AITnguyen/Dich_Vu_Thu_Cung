@@ -49,11 +49,29 @@ module.exports.SELECT_KH = async (column, value) => {
   return rows[0] || null;
 };
 
+module.exports.findByID = async (id) => {
+  const [rows] = await db.query("SELECT * FROM KHACH_HANG WHERE KH_ID = ?", [
+    id,
+  ]);
+  return rows;
+};
+
 module.exports.findDuplication = async (column, value) => {
   if (!["KH_EMAIL", "KH_SDT", "KH_CCCD"].includes(column)) {
     throw new Error("Tên cột kiểm tra trùng không hợp lệ");
   }
   return module.exports.SELECT_KH(column, value);
+};
+
+module.exports.findDuplicationUpdate = async (column, value, KH_ID) => {
+  if (!["KH_EMAIL", "KH_SDT", "KH_CCCD"].includes(column)) {
+    throw new Error("Tên cột kiểm tra trùng không hợp lệ");
+  }
+  const [rows] = await db.query(
+    `SELECT * FROM KHACH_HANG WHERE ${column} = ? AND KH_ID != ?`,
+    [value, KH_ID],
+  );
+  return rows;
 };
 
 module.exports.UPDATE_KEYCLOAK = async (id, keycloakId) => {
@@ -70,4 +88,93 @@ module.exports.UPDATE_PROFILE = async (id, data) => {
     [data.fullName, data.phone || null, id],
   );
   return result;
+};
+
+module.exports.UPDATE = async (KH_ID, data) => {
+  const [result] = await db.query(
+    `UPDATE KHACH_HANG
+     SET KH_HOTEN = ?, KH_SDT = ?, KH_CCCD = ?, KH_DIACHI = ?, KH_TRANGTHAI = ?
+     WHERE KH_ID = ?`,
+    [
+      data.KH_HOTEN,
+      data.KH_SDT || null,
+      data.KH_CCCD || null,
+      data.KH_DIACHI || null,
+      data.KH_TRANGTHAI || "active",
+      KH_ID,
+    ],
+  );
+  return result;
+};
+
+module.exports.CHANGE_STATUS = async (id, status) => {
+  const [result] = await db.query(
+    "UPDATE KHACH_HANG SET KH_TRANGTHAI = ? WHERE KH_ID = ?",
+    [status, id],
+  );
+  return result;
+};
+
+module.exports.DELETE_USER = async (id) => {
+  const [result] = await db.query("DELETE FROM KHACH_HANG WHERE KH_ID = ?", [
+    id,
+  ]);
+  return result;
+};
+
+module.exports.COUNT = async (find = {}) => {
+  const params = [];
+  const conditions = [];
+
+  let q = "SELECT COUNT(*) AS total FROM KHACH_HANG k";
+
+  if (find.search) {
+    conditions.push("(k.KH_HOTEN LIKE ? OR k.KH_EMAIL LIKE ? OR k.KH_SDT LIKE ?)");
+    const keyword = `%${find.search}%`;
+    params.push(keyword, keyword, keyword);
+  }
+
+  if (find.status) {
+    conditions.push("k.KH_TRANGTHAI = ?");
+    params.push(find.status);
+  }
+
+  if (conditions.length > 0) {
+    q += " WHERE " + conditions.join(" AND ");
+  }
+
+  const [rows] = await db.query(q, params);
+  return rows;
+};
+
+module.exports.SELECT = async (find = {}, pagination = { limit: 5, offset: 0 }) => {
+  const params = [];
+  const conditions = [];
+
+  let q = `
+    SELECT k.*,
+      (SELECT COUNT(*) FROM THU_NUOI t WHERE t.KH_ID = k.KH_ID) AS petCount
+    FROM KHACH_HANG k
+  `;
+
+  if (find.search) {
+    conditions.push("(k.KH_HOTEN LIKE ? OR k.KH_EMAIL LIKE ? OR k.KH_SDT LIKE ?)");
+    const keyword = `%${find.search}%`;
+    params.push(keyword, keyword, keyword);
+  }
+
+  if (find.status) {
+    conditions.push("k.KH_TRANGTHAI = ?");
+    params.push(find.status);
+  }
+
+  if (conditions.length > 0) {
+    q += " WHERE " + conditions.join(" AND ");
+  }
+
+  q += " ORDER BY k.KH_ID DESC LIMIT ? OFFSET ?";
+  params.push(pagination.limit, pagination.offset);
+
+  const [rows] = await db.query(q, params);
+  return rows;
 };
