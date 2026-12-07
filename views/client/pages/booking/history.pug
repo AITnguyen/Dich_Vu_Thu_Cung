@@ -1,13 +1,12 @@
 extends ../../layout/default.pug
+include ../../mixin/alert.pug
 
 block main
-  main(class="container mx-auto px-4 py-10")
-    h1(class="mb-6 text-3xl font-bold text-[#4A3525]") Lịch đặt của tôi
+  +errorAlert(3000)
+  +successAlert(3000)
 
-    if errorMessage
-      div(class="mb-5 rounded-lg bg-red-100 p-4 text-red-800")= errorMessage
-    if successMessage
-      div(class="mb-5 rounded-lg bg-green-100 p-4 text-green-800")= successMessage
+  main(class="container mx-auto px-4 py-10")
+    h1(class="mb-6 text-3xl font-bold text-[#4A3525]") Lịch sử giao dịch
 
     if bookings.length
       div(class="overflow-x-auto rounded-2xl bg-white shadow")
@@ -48,4 +47,4 @@ block main
                   else
                     span Chờ admin xác nhận
     else
-      p(class="rounded-xl bg-white p-6 text-gray-600") Bạn chưa có lịch đặt nào.
+      p(class="rounded-xl bg-white p-6 text-gray-600") Bạn chưa có giao dịch nào.

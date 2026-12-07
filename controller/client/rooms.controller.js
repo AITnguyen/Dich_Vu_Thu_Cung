@@ -89,7 +89,7 @@ module.exports.detail = async (req, res) => {
       remainingCapacity,
       isFull,
       price: Number(item.PHONG_GIANGAY || 0).toLocaleString("vi-VN"),
-      description: item.PHONG_MOTA || "Chưa có mô tả chi tiết cho phòng lưu trú này.",
+      description: (item.PHONG_MOTA || "").trim(),
       location: "Chi nhánh Ninh Kiều, Cần Thơ",
       image: item.PHONG_ANH || "/image/thumbnail.jpg",
     };

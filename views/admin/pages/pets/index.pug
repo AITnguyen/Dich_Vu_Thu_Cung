@@ -48,9 +48,7 @@ block main
               td.font-semibold.text-n-800 #{customer.fullName}
               td.text-n-600 #{customer.email}
               td.text-n-600 #{customer.phone}
-              td
-                span(class="px-3 py-1 rounded-lg bg-p-50 border border-n-200 font-semibold text-p-700")
-                  | #{customer.petCount} thú cưng
+              td.text-n-600 #{customer.petCount} thú cưng
               td(style="white-space: nowrap;")
                 if customer.status === "active"
                   span(
@@ -93,6 +91,7 @@ block main
                       button(
                         type="button"
                         button-delete
+                        data-delete-label="khách hàng"
                         class="px-3 py-1.5 bg-red-100 text-danger-500 rounded-lg text-xs font-semibold hover:bg-red-200 transition-colors cursor-pointer border-0"
                       ) Xóa
         else

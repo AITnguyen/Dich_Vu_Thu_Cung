@@ -84,8 +84,17 @@ module.exports.UPDATE_KEYCLOAK = async (id, keycloakId) => {
 
 module.exports.UPDATE_PROFILE = async (id, data) => {
   const [result] = await db.query(
-    "UPDATE KHACH_HANG SET KH_HOTEN = ?, KH_SDT = ? WHERE KH_ID = ?",
-    [data.fullName, data.phone || null, id],
+    `UPDATE KHACH_HANG
+     SET KH_HOTEN = ?, KH_GIOITINH = ?, KH_SDT = ?, KH_CCCD = ?, KH_DIACHI = ?
+     WHERE KH_ID = ?`,
+    [
+      data.fullName,
+      data.gender || null,
+      data.phone || null,
+      data.cccd || null,
+      data.address || null,
+      id,
+    ],
   );
   return result;
 };
@@ -93,10 +102,11 @@ module.exports.UPDATE_PROFILE = async (id, data) => {
 module.exports.UPDATE = async (KH_ID, data) => {
   const [result] = await db.query(
     `UPDATE KHACH_HANG
-     SET KH_HOTEN = ?, KH_SDT = ?, KH_CCCD = ?, KH_DIACHI = ?, KH_TRANGTHAI = ?
+     SET KH_HOTEN = ?, KH_GIOITINH = ?, KH_SDT = ?, KH_CCCD = ?, KH_DIACHI = ?, KH_TRANGTHAI = ?
      WHERE KH_ID = ?`,
     [
       data.KH_HOTEN,
+      data.KH_GIOITINH || null,
       data.KH_SDT || null,
       data.KH_CCCD || null,
       data.KH_DIACHI || null,

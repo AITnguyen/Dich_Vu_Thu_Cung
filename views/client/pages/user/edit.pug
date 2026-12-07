@@ -9,11 +9,6 @@ block main
     div(class="p-6 bg-white shadow-md rounded-2xl border border-n-200")
       h1(class="text-2xl font-bold text-[#4A3525] mb-6 border-b border-n-100 pb-3") Chỉnh sửa thông tin cá nhân
 
-      if errorMessage
-        div(class="mb-4 rounded-lg bg-red-100 p-3 text-red-800")= errorMessage
-      if successMessage
-        div(class="mb-4 rounded-lg bg-green-100 p-3 text-green-800")= successMessage
-
       form(action="/user/edit" method="POST" class="space-y-4")
         div
           label(class="mb-1 block font-semibold text-n-800" for="fullName") Họ và tên *
@@ -37,6 +32,18 @@ block main
           )
 
         div
+          label(class="mb-1 block font-semibold text-n-800" for="gender") Giới tính
+          select(
+            id="gender"
+            name="gender"
+            class="w-full rounded-xl border border-n-200 p-3 bg-white"
+          )
+            option(value="" selected=(!user || !user.KH_GIOITINH)) -- Chọn giới tính --
+            option(value="Nam" selected=(user && user.KH_GIOITINH === "Nam")) Nam
+            option(value="Nữ" selected=(user && user.KH_GIOITINH === "Nữ")) Nữ
+            option(value="Khác" selected=(user && user.KH_GIOITINH === "Khác")) Khác
+
+        div
           label(class="mb-1 block font-semibold text-n-800" for="phone") Số điện thoại
           input(
             id="phone"
@@ -46,12 +53,32 @@ block main
             class="w-full rounded-xl border border-n-200 p-3"
           )
 
+        div
+          label(class="mb-1 block font-semibold text-n-800" for="cccd") CCCD
+          input(
+            id="cccd"
+            type="text"
+            name="cccd"
+            value=user ? (user.KH_CCCD || "") : ""
+            class="w-full rounded-xl border border-n-200 p-3"
+          )
+
+        div
+          label(class="mb-1 block font-semibold text-n-800" for="address") Địa chỉ
+          input(
+            id="address"
+            type="text"
+            name="address"
+            value=user ? (user.KH_DIACHI || "") : ""
+            class="w-full rounded-xl border border-n-200 p-3"
+          )
+
         div(class="pt-4 flex items-center gap-4")
           button(
             type="submit"
             class="px-5 py-2.5 bg-[#4A3525] text-white rounded-xl hover:bg-[#38281c] transition font-semibold text-sm cursor-pointer"
           ) Lưu thay đổi
           a(
-            href="/user/info"
+            href="/user/detail"
             class="px-5 py-2.5 border border-[#4A3525] text-[#4A3525] rounded-xl hover:bg-amber-50 transition font-medium text-sm no-underline"
           ) Hủy

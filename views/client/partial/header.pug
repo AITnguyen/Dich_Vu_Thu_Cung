@@ -15,8 +15,6 @@ header#header(class="sticky top-0 right-0 z-50 bg-p-700 text-white shadow-md")
         if khach_hang
           div(class="relative group py-2")
             div(class="hover:bg-p-500 px-4 py-2 rounded-full flex items-center gap-3 cursor-pointer transition")
-              div(class="w-10 h-10 bg-p-400 rounded-full flex items-center justify-center text-white shadow-inner")
-                i(class="fa-solid fa-paw text-lg text-p-100")
               span(class="font-medium text-white whitespace-nowrap")= khach_hang.fullName || "Tài khoản"
 
             div(
@@ -26,7 +24,7 @@ header#header(class="sticky top-0 right-0 z-50 bg-p-700 text-white shadow-md")
               div(class="absolute -top-3 left-0 w-full h-3 bg-transparent")
 
               a(
-                href="/user/info"
+                href="/user/detail"
                 class="hover:text-n-800 hover:bg-n-100 py-2 px-3 rounded-xl transition flex items-center gap-2 whitespace-nowrap"
               )
                 i(class="fa-solid fa-user text-xs text-gray-500")
@@ -37,7 +35,7 @@ header#header(class="sticky top-0 right-0 z-50 bg-p-700 text-white shadow-md")
                 class="hover:text-n-800 hover:bg-n-100 py-2 px-3 rounded-xl transition flex items-center gap-2 whitespace-nowrap"
               )
                 i(class="fa-solid fa-calendar-days text-xs text-gray-500")
-                | Lịch sử đặt lịch
+                | Lịch sử giao dịch
 
               div(class="border-t border-n-100 my-1")
 

@@ -1,0 +1,202 @@
+extends ../../layout/default.pug
+include ../../mixin/alert.pug
+
+block main
+  +errorAlert(3000)
+  +successAlert(3000)
+
+  div(class="max-w-4xl mx-auto my-10 px-4 space-y-8")
+    //- Khối 1: Thông tin tài khoản (đồng bộ theo model KHACH_HANG)
+    div(class="p-6 bg-white shadow-md rounded-2xl border border-n-200")
+      div(class="flex flex-wrap items-center justify-between gap-4 border-b border-n-100 pb-3 mb-6")
+        h1(class="text-2xl font-bold text-[#4A3525]") Thông tin khách hàng 
+        div(class="flex flex-wrap gap-3")
+          a(
+            href="/user/edit"
+            class="px-5 py-2.5 bg-[#4A3525] text-white rounded-xl hover:bg-[#38281c] transition font-medium text-sm no-underline"
+          ) Chỉnh sửa thông tin
+          a(
+            href="/user/reset-password"
+            class="px-5 py-2.5 border border-[#4A3525] text-[#4A3525] rounded-xl hover:bg-amber-50 transition font-medium text-sm no-underline"
+          ) Đổi mật khẩu
+
+      div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Họ và tên
+          p(class="text-lg font-semibold text-n-800") #{user.fullName}
+
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Email
+          p(class="text-lg font-semibold text-n-800") #{user.email}
+
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Giới tính
+          p(class="text-lg font-semibold text-n-800") #{user.gender || "Chưa cập nhật"}
+
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Số điện thoại
+          p(class="text-lg font-semibold text-n-800") #{user.phone || "Chưa cập nhật"}
+
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") CCCD
+          p(class="text-lg font-semibold text-n-800") #{user.cccd || "Chưa cập nhật"}
+
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Địa chỉ
+          p(class="text-lg font-semibold text-n-800") #{user.address || "Chưa cập nhật"}
+
+    //- Khối 2: Danh sách thú cưng
+    div#pets(
+      data-pet-section
+      data-add-url="/user/pets"
+      data-edit-template="/user/pets/:id/edit"
+      class="p-6 bg-white shadow-md rounded-2xl border border-n-200"
+    )
+      div(class="flex flex-wrap items-center justify-between gap-4 border-b border-n-100 pb-3 mb-6")
+        div(class="flex items-center gap-3")
+          h2(class="text-2xl font-bold text-[#4A3525]") Danh sách thú cưng 
+
+        button(type="button" data-pet-add class="btn-2 rounded-full text-sm cursor-pointer border-0")
+          i(class="fa-solid fa-plus")
+          span Thêm thú cưng
+
+      div(data-pet-form-box style="display:none;" class="bg-p-50 border border-n-200 rounded-2xl p-6 mb-6")
+        h3(class="text-lg font-bold text-n-800 mb-4 flex items-center gap-2")
+          i(class="fa-solid fa-pen text-p-500")
+          span(data-pet-form-heading) Thêm thú cưng mới
+
+        form(data-pet-form action="/user/pets" method="POST" class="space-y-4")
+          div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+            div
+              label(class="mb-1 block text-xs font-semibold text-n-500 uppercase tracking-wide") Tên thú cưng *
+              input(
+                type="text"
+                name="name"
+                required
+                placeholder="Ví dụ: Miu, Lu, Bông..."
+                class="w-full rounded-xl border border-n-200 p-3 bg-white text-sm"
+              )
+
+            div
+              label(class="mb-1 block text-xs font-semibold text-n-500 uppercase tracking-wide") Loài
+              select(name="species" class="w-full rounded-xl border border-n-200 p-3 bg-white text-sm")
+                option(value="Chó") Chó
+                option(value="Mèo") Mèo
+                option(value="Khác") Khác
+
+            div
+              label(class="mb-1 block text-xs font-semibold text-n-500 uppercase tracking-wide") Giống cụ thể
+              input(
+                type="text"
+                name="breed"
+                placeholder="Ví dụ: Poodle, Corgi, Mèo Anh..."
+                class="w-full rounded-xl border border-n-200 p-3 bg-white text-sm"
+              )
+
+            div
+              label(class="mb-1 block text-xs font-semibold text-n-500 uppercase tracking-wide") Cân nặng (kg)
+              input(
+                type="number"
+                name="weight"
+                min="0"
+                step="0.1"
+                placeholder="Ví dụ: 4.5"
+                class="w-full rounded-xl border border-n-200 p-3 bg-white text-sm"
+              )
+
+            div
+              label(class="mb-1 block text-xs font-semibold text-n-500 uppercase tracking-wide") Tuổi (năm)
+              input(
+                type="number"
+                name="age"
+                min="0"
+                step="1"
+                placeholder="Ví dụ: 2"
+                class="w-full rounded-xl border border-n-200 p-3 bg-white text-sm"
+              )
+
+            div
+              label(class="mb-1 block text-xs font-semibold text-n-500 uppercase tracking-wide") Ghi chú
+              input(
+                type="text"
+                name="note"
+                placeholder="Lưu ý sức khỏe hoặc tính cách (nếu có)"
+                class="w-full rounded-xl border border-n-200 p-3 bg-white text-sm"
+              )
+
+          div(class="flex items-center gap-4 pt-2")
+            button(type="submit" class="btn-2 rounded-full text-sm cursor-pointer border-0")
+              i(class="fa-solid fa-check")
+              span(data-pet-submit-label) Thêm mới
+            button(
+              type="button"
+              data-pet-cancel
+              class="px-4 py-2 text-sm font-semibold text-n-500 hover:text-n-800 bg-transparent border-0 cursor-pointer"
+            ) Hủy
+
+      if pets && pets.length > 0
+        div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+          each pet in pets
+            - var species = pet.species || ""
+            - var breed = pet.breed || ""
+            - var breedText = (species && breed && breed !== species) ? `${species} • ${breed}` : (breed || species || "Chưa rõ")
+            - var speciesLower = species.toLowerCase()
+            - var petIcon = speciesLower.includes("chó") ? "fa-solid fa-dog" : (speciesLower.includes("mèo") ? "fa-solid fa-cat" : "fa-solid fa-paw")
+
+            div(class="bg-p-50 border border-n-200 rounded-2xl p-5 flex flex-col gap-4")
+              div(class="flex items-center justify-between gap-3 pb-3 border-b border-n-200")
+                div(class="flex items-center gap-3")
+                  div(class="w-10 h-10 rounded-full bg-p-100 text-p-700 flex items-center justify-center shrink-0")
+                    i(class=petIcon)
+                  div
+                    h3(class="text-lg font-bold text-n-800")= pet.name
+                    p(class="text-xs text-n-500 uppercase tracking-wide")= breedText
+
+                div(class="flex items-center gap-1")
+                  button(
+                    type="button"
+                    data-pet-edit
+                    data-id=pet.id
+                    data-name=pet.name
+                    data-species=species
+                    data-breed=(breed && breed !== species ? breed : "")
+                    data-age=(pet.age !== null && pet.age !== undefined ? pet.age : "")
+                    data-weight=(pet.weight !== null && pet.weight !== undefined ? pet.weight : "")
+                    data-note=(pet.note || "")
+                    title="Cập nhật"
+                    class="p-2 text-n-500 hover:text-p-500 bg-transparent border-0 cursor-pointer transition"
+                  )
+                    i(class="fa-solid fa-pen")
+
+                  form(
+                    action=`/user/pets/${pet.id}/delete`
+                    method="POST"
+                    class="inline-block"
+                  )
+                    button(
+                      type="button"
+                      button-delete
+                      data-delete-label="thú cưng"
+                      title="Xóa"
+                      class="p-2 text-n-500 hover:text-danger-500 bg-transparent border-0 cursor-pointer transition"
+                    )
+                      i(class="fa-solid fa-trash-can")
+
+              div(class="grid grid-cols-2 gap-3")
+                div(class="bg-white rounded-xl p-3 border border-n-100 text-center")
+                  p(class="text-xs text-n-500 uppercase tracking-wide") Cân nặng
+                  p(class="text-base font-bold text-n-800")
+                    | #{pet.weight !== null && pet.weight !== undefined ? `${pet.weight} kg` : "Chưa rõ"}
+
+                div(class="bg-white rounded-xl p-3 border border-n-100 text-center")
+                  p(class="text-xs text-n-500 uppercase tracking-wide") Tuổi
+                  p(class="text-base font-bold text-p-700")
+                    | #{pet.age !== null && pet.age !== undefined ? `${pet.age} tuổi` : "Chưa rõ"}
+
+              if pet.note
+                p(class="text-sm text-n-500")
+                  strong(class="text-n-800") Ghi chú: 
+                  | #{pet.note}
+      else
+        div(class="rounded-xl bg-p-50 p-5 border border-n-200 text-center text-n-500")
+          | Bạn chưa đăng ký thú cưng nào.

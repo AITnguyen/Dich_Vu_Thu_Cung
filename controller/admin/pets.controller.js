@@ -16,6 +16,17 @@ function canManage(req) {
   return Boolean(req.authUser && req.authUser.isHighestAdmin);
 }
 
+function formatDate(value) {
+  if (!value) return "Chưa cập nhật";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return [
+    String(d.getDate()).padStart(2, "0"),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    d.getFullYear(),
+  ].join("/");
+}
+
 async function findOrCreateBreed(species, breedName) {
   const cleanSpecies = String(species || "").trim() || "Thú cưng";
   const cleanBreed = String(breedName || "").trim() || cleanSpecies;
@@ -122,6 +133,15 @@ module.exports.detail = async (req, res) => {
     }
 
     const petRows = await THU_NUOI.SELECT_BY_KH(id);
+    const pets = petRows.map((pet) => ({
+      id: pet.TN_ID,
+      name: pet.TN_TEN,
+      species: pet.GIONG_LOAI || "",
+      breed: pet.GIONG_TEN || "",
+      age: pet.TN_TUOI,
+      weight: pet.TN_CANNANG,
+      note: pet.TN_GHICHU || "",
+    }));
 
     const [bookingRows] = await db.query(
       `SELECT * FROM (
@@ -169,8 +189,11 @@ module.exports.detail = async (req, res) => {
     res.render("admin/pages/pets/detail", {
       pageTitle: `Chi tiết khách hàng: ${customerRows[0].KH_HOTEN}`,
       path: "/pets",
-      customer: customerRows[0],
-      pets: petRows,
+      customer: {
+        ...customerRows[0],
+        createdAt: formatDate(customerRows[0].KH_NGAYTAO),
+      },
+      pets,
       bookings,
       canManage: canManage(req),
       ...getFlashMessages(req),
@@ -269,10 +292,11 @@ module.exports.editPost = async (req, res) => {
 
   const id = Number(req.params.id);
   const fullName = String(req.body.fullName || "").trim();
+  const rawGender = String(req.body.gender || "").trim();
+  const gender = ["", "Nam", "Nữ", "Khác"].includes(rawGender) ? rawGender : "";
   const phone = String(req.body.phone || "").trim();
   const cccd = String(req.body.cccd || "").trim();
   const address = String(req.body.address || "").trim();
-  const newPassword = String(req.body.newPassword || "").trim();
   const status = ["active", "inactive"].includes(req.body.status)
     ? req.body.status
     : "active";
@@ -306,16 +330,6 @@ module.exports.editPost = async (req, res) => {
     }
 
     const keycloakId = customerRows[0].KH_KEYCLOAK;
-    if (newPassword) {
-      if (newPassword.length < 8) {
-        req.flash("error", "Mật khẩu mới phải có ít nhất 8 ký tự.");
-        return res.redirect(`/admin/pets/edit/${id}`);
-      }
-      if (keycloakId) {
-        await keycloak.resetPassword(keycloakId, newPassword);
-      }
-    }
-
     if (customerRows[0].KH_TRANGTHAI !== status && keycloakId) {
       await keycloak
         .changeStatus(keycloakId, status === "active")
@@ -326,6 +340,7 @@ module.exports.editPost = async (req, res) => {
 
     await KHACH_HANG.UPDATE(id, {
       KH_HOTEN: fullName,
+      KH_GIOITINH: gender,
       KH_SDT: phone,
       KH_CCCD: cccd,
       KH_DIACHI: address,
@@ -394,28 +409,13 @@ module.exports.deleteCustomer = async (req, res) => {
   }
 };
 
-// [POST] /admin/pets/pet-edit/:petId
-module.exports.editPet = async (req, res) => {
-  if (!canManage(req)) {
-    req.flash("error", "Tài khoản của bạn không đủ cấp độ để sửa thú cưng.");
-    return res.redirect("/admin/pets");
-  }
-
-  const petId = Number(req.params.petId);
-  const customerId = Number(req.body.customerId);
-  const name = String(req.body.name || "").trim();
-  const species = String(req.body.species || "").trim();
-  const breed = String(req.body.breed || "").trim();
-  const rawAge = String(req.body.age || "").trim();
-  const rawWeight = String(req.body.weight || "").trim();
-  const note = String(req.body.note || "").trim();
-
-  if (!Number.isInteger(petId) || petId <= 0 || !name) {
-    req.flash("error", "Vui lòng nhập tên thú cưng hợp lệ.");
-    return res.redirect(
-      customerId ? `/admin/pets/detail/${customerId}` : "/admin/pets",
-    );
-  }
+function parsePetPayload(body) {
+  const name = String(body.name || "").trim();
+  const species = String(body.species || "").trim();
+  const breed = String(body.breed || "").trim();
+  const rawAge = String(body.age || "").trim();
+  const rawWeight = String(body.weight || "").trim();
+  const note = String(body.note || "").trim();
 
   const age =
     rawAge !== "" && Number.isInteger(Number(rawAge)) && Number(rawAge) >= 0
@@ -428,11 +428,75 @@ module.exports.editPet = async (req, res) => {
       ? Number(rawWeight)
       : null;
 
+  return { name, species, breed, age, weight, note };
+}
+
+// [POST] /admin/pets/pet-add/:customerId
+module.exports.addPet = async (req, res) => {
+  if (!canManage(req)) {
+    req.flash("error", "Tài khoản của bạn không đủ cấp độ để thêm thú cưng.");
+    return res.redirect("/admin/pets");
+  }
+
+  const customerId = Number(req.params.customerId);
+  const { name, species, breed, age, weight, note } = parsePetPayload(req.body);
+
+  if (!Number.isInteger(customerId) || customerId <= 0 || !name) {
+    req.flash("error", "Vui lòng nhập tên thú cưng hợp lệ.");
+    return res.redirect(
+      customerId ? `/admin/pets/detail/${customerId}#pets` : "/admin/pets",
+    );
+  }
+
   try {
-    let breedId = null;
-    if (species || breed) {
-      breedId = await findOrCreateBreed(species, breed);
+    const customerRows = await KHACH_HANG.findByID(customerId);
+    if (!customerRows.length) {
+      req.flash("error", "Không tìm thấy khách hàng.");
+      return res.redirect("/admin/pets");
     }
+
+    const breedId =
+      species || breed ? await findOrCreateBreed(species, breed) : null;
+
+    await THU_NUOI.INSERT({
+      TN_TEN: name,
+      TN_TUOI: age,
+      TN_CANNANG: weight,
+      KH_ID: customerId,
+      GIONG_ID: breedId,
+      TN_GHICHU: note,
+    });
+
+    req.flash("success", `Đã thêm thú cưng "${name}".`);
+    return res.redirect(`/admin/pets/detail/${customerId}#pets`);
+  } catch (error) {
+    console.error("Lỗi thêm thú cưng:", error.message);
+    req.flash("error", "Không thể thêm thú cưng.");
+    return res.redirect(`/admin/pets/detail/${customerId}#pets`);
+  }
+};
+
+// [POST] /admin/pets/pet-edit/:petId
+module.exports.editPet = async (req, res) => {
+  if (!canManage(req)) {
+    req.flash("error", "Tài khoản của bạn không đủ cấp độ để sửa thú cưng.");
+    return res.redirect("/admin/pets");
+  }
+
+  const petId = Number(req.params.petId);
+  const customerId = Number(req.body.customerId);
+  const { name, species, breed, age, weight, note } = parsePetPayload(req.body);
+
+  if (!Number.isInteger(petId) || petId <= 0 || !name) {
+    req.flash("error", "Vui lòng nhập tên thú cưng hợp lệ.");
+    return res.redirect(
+      customerId ? `/admin/pets/detail/${customerId}#pets` : "/admin/pets",
+    );
+  }
+
+  try {
+    const breedId =
+      species || breed ? await findOrCreateBreed(species, breed) : null;
 
     await THU_NUOI.UPDATE(petId, {
       TN_TEN: name,
@@ -444,13 +508,13 @@ module.exports.editPet = async (req, res) => {
 
     req.flash("success", `Đã cập nhật thú cưng "${name}".`);
     return res.redirect(
-      customerId ? `/admin/pets/detail/${customerId}` : "/admin/pets",
+      customerId ? `/admin/pets/detail/${customerId}#pets` : "/admin/pets",
     );
   } catch (error) {
     console.error("Lỗi sửa thú cưng:", error.message);
     req.flash("error", "Không thể cập nhật thú cưng.");
     return res.redirect(
-      customerId ? `/admin/pets/detail/${customerId}` : "/admin/pets",
+      customerId ? `/admin/pets/detail/${customerId}#pets` : "/admin/pets",
     );
   }
 };
@@ -473,20 +537,20 @@ module.exports.deletePet = async (req, res) => {
         "Không thể xóa thú cưng đã có lịch sử đặt dịch vụ hoặc phòng lưu trú.",
       );
       return res.redirect(
-        customerId ? `/admin/pets/detail/${customerId}` : "/admin/pets",
+        customerId ? `/admin/pets/detail/${customerId}#pets` : "/admin/pets",
       );
     }
 
     await THU_NUOI.DELETE(petId);
     req.flash("success", "Đã xóa thú cưng.");
     return res.redirect(
-      customerId ? `/admin/pets/detail/${customerId}` : "/admin/pets",
+      customerId ? `/admin/pets/detail/${customerId}#pets` : "/admin/pets",
     );
   } catch (error) {
     console.error("Lỗi xóa thú cưng:", error.message);
     req.flash("error", "Không thể xóa thú cưng.");
     return res.redirect(
-      customerId ? `/admin/pets/detail/${customerId}` : "/admin/pets",
+      customerId ? `/admin/pets/detail/${customerId}#pets` : "/admin/pets",
     );
   }
 };

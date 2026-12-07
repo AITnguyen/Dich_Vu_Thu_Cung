@@ -1,5 +1,6 @@
 const db = require("../../config/database");
 const KhachHang = require("../../models/KHACH_HANG.model");
+const THU_NUOI = require("../../models/THU_NUOI.model");
 const keycloak = require("../../server/keycloak.server");
 
 function render(req, res, pageTitle, view, extra) {
@@ -41,18 +42,21 @@ async function findOrCreateBreed(species, breedName) {
   return inserted.insertId || null;
 }
 
-module.exports.info = async (req, res) => {
+function formatDate(value) {
+  if (!value) return "Chưa cập nhật";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return [
+    String(d.getDate()).padStart(2, "0"),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    d.getFullYear(),
+  ].join("/");
+}
+
+module.exports.detail = async (req, res) => {
   try {
     const user = req.authUser;
-    const [petRows] = await db.query(
-      `SELECT t.TN_ID, t.TN_TEN, t.TN_TUOI, t.TN_CANNANG, t.TN_GHICHU,
-              g.GIONG_TEN, g.GIONG_LOAI
-       FROM THU_NUOI t
-       LEFT JOIN GIONG g ON g.GIONG_ID = t.GIONG_ID
-       WHERE t.KH_ID = ?
-       ORDER BY t.TN_ID DESC`,
-      [user.KH_ID],
-    );
+    const petRows = await THU_NUOI.SELECT_BY_KH(user.KH_ID);
 
     const pets = petRows.map((pet) => ({
       id: pet.TN_ID,
@@ -64,12 +68,17 @@ module.exports.info = async (req, res) => {
       species: pet.GIONG_LOAI || "",
     }));
 
-    res.render("client/pages/user/info", {
+    res.render("client/pages/user/detail", {
       pageTitle: "Thông tin tài khoản - PetCare",
       user: {
         fullName: user.KH_HOTEN,
         email: user.KH_EMAIL,
-        phone: user.KH_SDT,
+        gender: user.KH_GIOITINH || "",
+        phone: user.KH_SDT || "",
+        cccd: user.KH_CCCD || "",
+        address: user.KH_DIACHI || "",
+        status: user.KH_TRANGTHAI || "active",
+        createdAt: formatDate(user.KH_NGAYTAO),
       },
       pets,
       successMessage: req.flash("success")[0] || "",
@@ -81,18 +90,13 @@ module.exports.info = async (req, res) => {
   }
 };
 
-module.exports.addPet = async (req, res) => {
-  const name = String(req.body.name || "").trim();
-  const species = String(req.body.species || "").trim();
-  const breed = String(req.body.breed || "").trim();
-  const rawAge = String(req.body.age || "").trim();
-  const rawWeight = String(req.body.weight || "").trim();
-  const note = String(req.body.note || "").trim();
-
-  if (!name || name.length > 255) {
-    req.flash("error", "Vui lòng nhập tên thú cưng hợp lệ.");
-    return res.redirect("/user/info");
-  }
+function parsePetPayload(body) {
+  const name = String(body.name || "").trim();
+  const species = String(body.species || "").trim();
+  const breed = String(body.breed || "").trim();
+  const rawAge = String(body.age || "").trim();
+  const rawWeight = String(body.weight || "").trim();
+  const note = String(body.note || "").trim();
 
   const age =
     rawAge !== "" && Number.isInteger(Number(rawAge)) && Number(rawAge) >= 0
@@ -105,24 +109,76 @@ module.exports.addPet = async (req, res) => {
       ? Number(rawWeight)
       : null;
 
-  try {
-    let breedId = null;
-    if (species || breed) {
-      breedId = await findOrCreateBreed(species, breed);
-    }
+  return { name, species, breed, age, weight, note };
+}
 
-    await db.query(
-      `INSERT INTO THU_NUOI (TN_TEN, TN_TUOI, TN_CANNANG, KH_ID, GIONG_ID, TN_GHICHU)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [name, age, weight, req.authUser.KH_ID, breedId, note || null],
-    );
+module.exports.addPet = async (req, res) => {
+  const { name, species, breed, age, weight, note } = parsePetPayload(req.body);
+
+  if (!name || name.length > 255) {
+    req.flash("error", "Vui lòng nhập tên thú cưng hợp lệ.");
+    return res.redirect("/user/detail#pets");
+  }
+
+  try {
+    const breedId =
+      species || breed ? await findOrCreateBreed(species, breed) : null;
+
+    await THU_NUOI.INSERT({
+      TN_TEN: name,
+      TN_TUOI: age,
+      TN_CANNANG: weight,
+      KH_ID: req.authUser.KH_ID,
+      GIONG_ID: breedId,
+      TN_GHICHU: note,
+    });
 
     req.flash("success", `Đã thêm thú cưng "${name}" thành công.`);
-    return res.redirect("/user/info");
+    return res.redirect("/user/detail#pets");
   } catch (error) {
     console.error("Lỗi thêm thú cưng:", error.message);
     req.flash("error", "Không thể thêm thú cưng. Vui lòng thử lại.");
-    return res.redirect("/user/info");
+    return res.redirect("/user/detail#pets");
+  }
+};
+
+module.exports.editPet = async (req, res) => {
+  const petId = Number(req.params.id);
+  const { name, species, breed, age, weight, note } = parsePetPayload(req.body);
+
+  if (!Number.isInteger(petId) || petId <= 0 || !name || name.length > 255) {
+    req.flash("error", "Thông tin thú cưng không hợp lệ.");
+    return res.redirect("/user/detail#pets");
+  }
+
+  try {
+    const [petRows] = await db.query(
+      "SELECT TN_ID FROM THU_NUOI WHERE TN_ID = ? AND KH_ID = ?",
+      [petId, req.authUser.KH_ID],
+    );
+
+    if (!petRows.length) {
+      req.flash("error", "Không tìm thấy thú cưng trong tài khoản của bạn.");
+      return res.redirect("/user/detail#pets");
+    }
+
+    const breedId =
+      species || breed ? await findOrCreateBreed(species, breed) : null;
+
+    await THU_NUOI.UPDATE(petId, {
+      TN_TEN: name,
+      TN_TUOI: age,
+      TN_CANNANG: weight,
+      GIONG_ID: breedId,
+      TN_GHICHU: note,
+    });
+
+    req.flash("success", `Đã cập nhật thú cưng "${name}".`);
+    return res.redirect("/user/detail#pets");
+  } catch (error) {
+    console.error("Lỗi cập nhật thú cưng:", error.message);
+    req.flash("error", "Không thể cập nhật thú cưng.");
+    return res.redirect("/user/detail#pets");
   }
 };
 
@@ -130,7 +186,7 @@ module.exports.deletePet = async (req, res) => {
   const petId = Number(req.params.id);
   if (!Number.isInteger(petId) || petId <= 0) {
     req.flash("error", "Mã thú cưng không hợp lệ.");
-    return res.redirect("/user/info");
+    return res.redirect("/user/detail#pets");
   }
 
   try {
@@ -141,27 +197,16 @@ module.exports.deletePet = async (req, res) => {
 
     if (!petRows.length) {
       req.flash("error", "Không tìm thấy thú cưng trong tài khoản của bạn.");
-      return res.redirect("/user/info");
+      return res.redirect("/user/detail#pets");
     }
 
-    const [serviceUsage] = await db.query(
-      "SELECT COUNT(*) AS total FROM SU_DUNG_DICH_VU WHERE TN_ID = ?",
-      [petId],
-    );
-    const [roomUsage] = await db.query(
-      "SELECT COUNT(*) AS total FROM SU_DUNG_PHONG WHERE TN_ID = ?",
-      [petId],
-    );
-
-    if (
-      Number(serviceUsage[0]?.total || 0) > 0 ||
-      Number(roomUsage[0]?.total || 0) > 0
-    ) {
+    const usageTotal = await THU_NUOI.COUNT_USAGE(petId);
+    if (usageTotal > 0) {
       req.flash(
         "error",
         "Không thể xóa thú cưng đã có lịch sử đặt dịch vụ hoặc phòng lưu trú.",
       );
-      return res.redirect("/user/info");
+      return res.redirect("/user/detail#pets");
     }
 
     await db.query("DELETE FROM THU_NUOI WHERE TN_ID = ? AND KH_ID = ?", [
@@ -170,11 +215,11 @@ module.exports.deletePet = async (req, res) => {
     ]);
 
     req.flash("success", `Đã xóa thú cưng "${petRows[0].TN_TEN}".`);
-    return res.redirect("/user/info");
+    return res.redirect("/user/detail#pets");
   } catch (error) {
     console.error("Lỗi xóa thú cưng:", error.message);
     req.flash("error", "Không thể xóa thú cưng.");
-    return res.redirect("/user/info");
+    return res.redirect("/user/detail#pets");
   }
 };
 
@@ -184,8 +229,13 @@ module.exports.edit = (req, res) =>
   });
 
 module.exports.editPost = async (req, res) => {
+  const customerId = req.authUser.KH_ID;
   const fullName = String(req.body.fullName || "").trim();
+  const rawGender = String(req.body.gender || "").trim();
+  const gender = ["", "Nam", "Nữ", "Khác"].includes(rawGender) ? rawGender : "";
   const phone = String(req.body.phone || "").trim();
+  const cccd = String(req.body.cccd || "").trim();
+  const address = String(req.body.address || "").trim();
 
   if (!fullName || fullName.length > 255) {
     req.flash("error", "Vui lòng nhập họ tên hợp lệ.");
@@ -193,10 +243,40 @@ module.exports.editPost = async (req, res) => {
   }
 
   try {
-    await KhachHang.UPDATE_PROFILE(req.authUser.KH_ID, { fullName, phone });
+    if (phone) {
+      const dupPhone = await KhachHang.findDuplicationUpdate(
+        "KH_SDT",
+        phone,
+        customerId,
+      );
+      if (dupPhone.length) {
+        req.flash("error", "Số điện thoại đã được sử dụng bởi tài khoản khác.");
+        return res.redirect("/user/edit");
+      }
+    }
+
+    if (cccd) {
+      const dupCccd = await KhachHang.findDuplicationUpdate(
+        "KH_CCCD",
+        cccd,
+        customerId,
+      );
+      if (dupCccd.length) {
+        req.flash("error", "Số CCCD đã được sử dụng bởi tài khoản khác.");
+        return res.redirect("/user/edit");
+      }
+    }
+
+    await KhachHang.UPDATE_PROFILE(customerId, {
+      fullName,
+      gender,
+      phone,
+      cccd,
+      address,
+    });
     req.session.auth.fullName = fullName;
     req.flash("success", "Cập nhật thông tin thành công.");
-    return res.redirect("/user/info");
+    return res.redirect("/user/detail");
   } catch (error) {
     console.error("Lỗi cập nhật hồ sơ:", error.message);
     req.flash("error", "Không thể cập nhật thông tin.");

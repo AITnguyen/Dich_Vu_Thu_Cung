@@ -10,7 +10,7 @@ module.exports.index = async (req, res) => {
       id: item.DV_ID,
       title: item.DV_TEN,
       price: Number(item.DV_GIA || 0).toLocaleString("vi-VN") + " VND / lượt",
-      category: item.DV_MOTA || "Dành cho Thú cưng",
+      category: (item.DV_MOTA || "").trim(),
       location: "Chi nhánh Ninh Kiều, Cần Thơ",
       thumbnail: item.DV_ANH || "/image/thumbnail.jpg",
     }));

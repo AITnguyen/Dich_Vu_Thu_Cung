@@ -98,12 +98,6 @@ async function loadPets(customerId) {
   return pets.map((pet) => {
     const details = [];
     if (pet.GIONG_LOAI) details.push(pet.GIONG_LOAI);
-    if (pet.GIONG_TEN && pet.GIONG_TEN !== pet.GIONG_LOAI) {
-      details.push(pet.GIONG_TEN);
-    }
-    if (pet.TN_TUOI !== null && pet.TN_TUOI !== undefined) {
-      details.push(`${pet.TN_TUOI} tuổi`);
-    }
     if (pet.TN_CANNANG !== null && pet.TN_CANNANG !== undefined) {
       details.push(`${pet.TN_CANNANG} kg`);
     }
@@ -517,7 +511,7 @@ module.exports.history = async (req, res) => {
     }));
 
     res.render("client/pages/booking/history", {
-      pageTitle: "Lịch đặt của tôi",
+      pageTitle: "Lịch sử giao dịch - PetCare",
       bookings,
       ...pageMessages(req),
     });

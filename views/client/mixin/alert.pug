@@ -1,17 +1,26 @@
-//- Thông báo thành công
-mixin successAlert(time)
-  - if (messages && messages.success)
-    .alert.alert-success.alert-dismissible.fade.show.shadow-sm.mb-4(role="alert" data-time=time)
-      i.fa-solid.fa-circle-check.me-2
-      strong Thành công! 
-      | #{messages.success}
-      button.btn-close(type="button" data-bs-dismiss="alert" aria-label="Close")
+mixin flash-toast(message, type, time)
+  if message
+    - var isError = type === "error"
+    - var borderColor = isError ? "#fca5a5" : "#86efac"
+    - var textColor = isError ? "#b91c1c" : "#166534"
 
-//- Thông báo lỗi
+    div(
+      style=`position: fixed; top: 75px; left: 50%; transform: translateX(-50%); z-index: 9999; width: min(700px, calc(100vw - 32px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid ${borderColor}; border-radius: 8px; background-color: #ffffff; opacity: 1; color: ${textColor}; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);`
+      role="alert"
+      show-alert=""
+      data-time=(time || 3000)
+    )
+      span= message
+      button(
+        type="button"
+        style="border: 0; background: transparent; color: inherit; font-size: 22px; line-height: 1; cursor: pointer;"
+        onclick="this.parentElement.style.display='none';"
+      ) &times;
+
+mixin successAlert(time)
+  - var msg = (typeof successMessage !== "undefined" && successMessage) || (typeof messages !== "undefined" && messages && messages.success) || ""
+  +flash-toast(msg, "success", time)
+
 mixin errorAlert(time)
-  - if (messages && messages.error)
-    .alert.alert-danger.alert-dismissible.fade.show.shadow-sm.mb-4(role="alert" data-time=time)
-      i.fa-solid.fa-circle-exclamation.me-2
-      strong Lỗi! 
-      | #{messages.error}
-      button.btn-close(type="button" data-bs-dismiss="alert" aria-label="Close")
+  - var msg = (typeof errorMessage !== "undefined" && errorMessage) || (typeof messages !== "undefined" && messages && messages.error) || ""
+  +flash-toast(msg, "error", time)

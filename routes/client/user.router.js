@@ -5,8 +5,10 @@ const authMiddleware = require("../../middleware/auth.middleware");
 
 router.use(authMiddleware.requireCustomer);
 
-router.get("/info", controller.info);
+router.get("/detail", controller.detail);
+router.get("/info", (req, res) => res.redirect("/user/detail"));
 router.post("/pets", controller.addPet);
+router.post("/pets/:id/edit", controller.editPet);
 router.post("/pets/:id/delete", controller.deletePet);
 router.get("/edit", controller.edit);
 router.post("/edit", controller.editPost);
