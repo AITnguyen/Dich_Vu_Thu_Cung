@@ -1,12 +1,22 @@
 header(class="h-[70px] bg-white flex justify-between items-center px-8 shadow-sm")
-  .admin-header__title
+  .admin-header__title.flex.items-center.gap-3
+    button#admin-menu-toggle(
+      type="button"
+      aria-label="Mở menu quản trị"
+      class="admin-menu-btn items-center justify-center w-9 h-9 rounded-xl border border-n-200 bg-white text-n-800 cursor-pointer"
+      style="display: none;"
+    )
+      i.fa-solid.fa-bars
     h2(class="text-lg font-bold text-n-800")
       span.text-p-700 Pet
       span.text-500 Care
 
   .flex.items-center.gap-3
     img(src="/image/admin.jpg" alt="ảnh quản trị viên" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;" class="border border-n-200")
-    span(class="font-semibold text-sm")= admin && admin.fullName ? admin.fullName : "Quản trị viên"
+    div(class="flex flex-col leading-tight")
+      span(class="font-semibold text-sm text-n-800")= admin && admin.fullName ? admin.fullName : "Quản trị viên"
+      if admin && admin.roleName
+        span(class="text-xs text-n-500")= admin.roleName
     form(action="/admin/auth/logout" method="POST")
       button(type="submit" class="flex items-center gap-2 text-sm font-semibold text-n-800 px-3 py-1.5 border border-n-200 rounded-xl hover:bg-p-50 transition-all cursor-pointer bg-white")
         i.fa-solid.fa-right-from-bracket

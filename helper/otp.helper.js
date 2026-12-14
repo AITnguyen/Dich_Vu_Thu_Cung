@@ -1,3 +1,4 @@
+// Tạo và kiểm tra mã OTP bằng HMAC-SHA256 kèm giới hạn số lần thử
 const crypto = require("crypto");
 const OTP = require("../models/OTP.model");
 

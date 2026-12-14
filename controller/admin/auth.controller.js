@@ -1,8 +1,12 @@
+// Xác thực đăng nhập và đăng xuất quản trị viên qua Keycloak
 const NhanVien = require("../../models/NHAN_VIEN.model");
 const keycloak = require("../../server/keycloak.server");
 const authSession = require("../../helper/authSession.helper");
 
-const ADMIN_ROLE = process.env.KEYCLOAK_ROLE_ADMIN || "ADMIN";
+const ALLOWED_STAFF_ROLES = [
+  process.env.KEYCLOAK_ROLE_ADMIN || "ADMIN",
+  process.env.KEYCLOAK_ROLE_STAFF || "NHAN_VIEN",
+];
 
 module.exports.signin = (req, res) => {
   res.render("admin/pages/auth/signin", {
@@ -29,20 +33,19 @@ module.exports.signinPost = async (req, res) => {
     refreshToken = tokens.refresh_token;
 
     const tokenInfo = await keycloak.statusToken(tokens.access_token);
-    console.log("Keycloak token check:", {
-      active: tokenInfo?.active,
-      hasSub: Boolean(tokenInfo?.sub),
-    });
 
     if (!tokenInfo.active || !tokenInfo.sub) {
       throw new Error("Keycloak không xác thực được tài khoản");
     }
 
     const roles = await keycloak.getRealmRoles(tokenInfo.sub);
-    if (!roles.some((role) => role.name === ADMIN_ROLE)) {
+    if (!roles.some((role) => ALLOWED_STAFF_ROLES.includes(role.name))) {
       await keycloak.logout(tokens.refresh_token).catch(() => {});
       refreshToken = "";
-      req.flash("error", "Tài khoản Keycloak chưa được cấp quyền quản trị.");
+      req.flash(
+        "error",
+        "Tài khoản Keycloak chưa được cấp quyền nhân viên hoặc quản trị.",
+      );
       return res.redirect("/admin/auth/signin");
     }
 

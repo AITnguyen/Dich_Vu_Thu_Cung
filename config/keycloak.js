@@ -1,19 +1,28 @@
 const session = require("express-session");
 const Keycloak = require("keycloak-connect");
+const { MongoStore } = require("connect-mongo");
 
-const memoryStore = new session.MemoryStore();
+const sessionStore = process.env.MONGODB
+  ? MongoStore.create({
+      mongoUrl: process.env.MONGODB,
+      collectionName: "sessions",
+      ttl: 60 * 60 * 24,
+    })
+  : new session.MemoryStore();
+
 const kc = {
   realm: process.env.KEYCLOAK_REALM,
   "auth-server-url": process.env.KEYCLOAK_URL,
-  "ssl-required": "none",
+  "ssl-required": process.env.NODE_ENV === "production" ? "external" : "none",
   resource: process.env.KEYCLOAK_CLIENT_ID,
   credentials: {
     secret: process.env.KEYCLOAK_CLIENT_SECRET,
   },
 };
-const keycloak = new Keycloak({ store: memoryStore }, kc);
+const keycloak = new Keycloak({ store: sessionStore }, kc);
 
 module.exports = {
   keycloak,
-  memoryStore,
+  sessionStore,
+  memoryStore: sessionStore,
 };

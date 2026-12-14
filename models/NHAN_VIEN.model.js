@@ -1,29 +1,21 @@
+// Model bảng NHAN_VIEN (tài khoản nhân viên và quản trị viên)
 const db = require("../config/database");
 
 module.exports.NHAN_VIEN = async () => {
-  const query = [
-    "CREATE TABLE IF NOT EXISTS NHAN_VIEN (",
-    "NV_ID INT AUTO_INCREMENT PRIMARY KEY,",
-    "NV_HOTEN VARCHAR(255) NOT NULL,",
-    "NV_SDT VARCHAR(20) UNIQUE NOT NULL,",
-    "NV_EMAIL VARCHAR(255),",
-    "NV_KEYCLOAK VARCHAR(255) UNIQUE,",
-    "CV_ID INT,",
-    "NV_DIACHI LONGTEXT,",
-    "NV_ANH LONGTEXT,",
-    "NV_TRANGTHAI VARCHAR(50) DEFAULT 'active',",
-    "NV_NGAYTAO DATE,",
-    "FOREIGN KEY (CV_ID) REFERENCES CHUC_VU(CV_ID) ON DELETE SET NULL",
-    ")",
-  ].join(" ");
-  await db.query(query);
-  await db
-    .query(
-      `UPDATE NHAN_VIEN
-       SET CV_ID = (SELECT CV_ID FROM CHUC_VU ORDER BY CV_LEVEL ASC LIMIT 1)
-       WHERE CV_ID IS NULL`,
+  const query = `
+    CREATE TABLE IF NOT EXISTS NHAN_VIEN (
+      NV_ID INT AUTO_INCREMENT PRIMARY KEY,
+      NV_HOTEN VARCHAR(150) NOT NULL,
+      NV_SDT VARCHAR(20) NOT NULL UNIQUE,
+      NV_EMAIL VARCHAR(255) NOT NULL UNIQUE,
+      NV_KEYCLOAK VARCHAR(100) DEFAULT NULL UNIQUE,
+      CV_ID INT NOT NULL,
+      NV_TRANGTHAI ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+      INDEX idx_nv_cv (CV_ID),
+      CONSTRAINT fk_nv_cv FOREIGN KEY (CV_ID) REFERENCES CHUC_VU(CV_ID) ON DELETE RESTRICT
     )
-    .catch(() => {});
+  `;
+  await db.query(query);
 };
 
 module.exports.SELECT_NV = async (column, value) => {

@@ -1,24 +1,26 @@
+// Model bảng THU_NUOI (quản lý thú cưng của khách hàng)
 const db = require("../config/database");
 
 module.exports.THU_NUOI = async () => {
-  let q = `
-  CREATE TABLE IF NOT EXISTS THU_NUOI (
-    TN_ID INT AUTO_INCREMENT PRIMARY KEY,
-    TN_TEN VARCHAR(255) NOT NULL,
-    TN_TUOI INT,
-    TN_CANNANG FLOAT,
-    KH_ID INT,
-    GIONG_ID INT,
-    TN_GHICHU LONGTEXT,
-    FOREIGN KEY (KH_ID) REFERENCES KHACH_HANG(KH_ID) ON DELETE CASCADE,
-    FOREIGN KEY (GIONG_ID) REFERENCES GIONG(GIONG_ID) ON DELETE SET NULL
-  )
+  const q = `
+    CREATE TABLE IF NOT EXISTS THU_NUOI (
+      TN_ID INT AUTO_INCREMENT PRIMARY KEY,
+      TN_TEN VARCHAR(150) NOT NULL,
+      TN_TUOI TINYINT UNSIGNED DEFAULT NULL,
+      TN_CANNANG DECIMAL(5, 2) DEFAULT NULL,
+      KH_ID INT NOT NULL,
+      GIONG_ID INT DEFAULT NULL,
+      TN_GHICHU TEXT DEFAULT NULL,
+      INDEX idx_tn_kh (KH_ID),
+      INDEX idx_tn_giong (GIONG_ID),
+      FOREIGN KEY (KH_ID) REFERENCES KHACH_HANG(KH_ID) ON DELETE CASCADE,
+      FOREIGN KEY (GIONG_ID) REFERENCES GIONG(GIONG_ID) ON DELETE SET NULL
+    )
   `;
   try {
     await db.query(q);
-    console.log("Tao bang THU_NUOI thanh cong");
   } catch (error) {
-    console.log("Tao bang THU_NUOI that bai");
+    console.error("Lỗi tạo bảng THU_NUOI:", error.message);
   }
 };
 

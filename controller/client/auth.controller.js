@@ -1,3 +1,5 @@
+// Xử lý đăng ký, đăng nhập, đăng xuất và xác thực OTP khách hàng
+const crypto = require("crypto");
 const KhachHang = require("../../models/KHACH_HANG.model");
 const keycloak = require("../../server/keycloak.server");
 const otpHelper = require("../../helper/otp.helper");
@@ -5,6 +7,43 @@ const sendMail = require("../../helper/sendMail.helper");
 const authSession = require("../../helper/authSession.helper");
 
 const CUSTOMER_ROLE = process.env.KEYCLOAK_ROLE_CUSTOMER || "KHACH_HANG";
+
+function pendingKey() {
+  return crypto
+    .createHash("sha256")
+    .update(String(process.env.SESSION_SECRET || "petcare-fallback-secret"))
+    .digest();
+}
+
+function encryptPendingSecret(plainText) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", pendingKey(), iv);
+  const encrypted = Buffer.concat([
+    cipher.update(plainText, "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return [
+    iv.toString("hex"),
+    tag.toString("hex"),
+    encrypted.toString("hex"),
+  ].join(":");
+}
+
+function decryptPendingSecret(payload) {
+  const [ivHex, tagHex, dataHex] = String(payload || "").split(":");
+  if (!ivHex || !tagHex || !dataHex) return "";
+  const decipher = crypto.createDecipheriv(
+    "aes-256-gcm",
+    pendingKey(),
+    Buffer.from(ivHex, "hex"),
+  );
+  decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+  return (
+    decipher.update(Buffer.from(dataHex, "hex"), undefined, "utf8") +
+    decipher.final("utf8")
+  );
+}
 
 function cleanEmail(value) {
   return String(value || "")
@@ -106,6 +145,10 @@ module.exports.signupPost = async (req, res) => {
     req.flash("error", "Vui lòng nhập họ tên và email hợp lệ.");
     return res.redirect("/auth/signup");
   }
+  if (phone && !/^0\d{9,10}$/.test(phone)) {
+    req.flash("error", "Số điện thoại không hợp lệ (10-11 chữ số, bắt đầu bằng 0).");
+    return res.redirect("/auth/signup");
+  }
   if (password.length < 8) {
     req.flash("error", "Mật khẩu cần có ít nhất 8 ký tự.");
     return res.redirect("/auth/signup");
@@ -140,7 +183,7 @@ module.exports.signupPost = async (req, res) => {
     req.session.pendingSignup = {
       fullName,
       email,
-      password,
+      passwordEnc: encryptPendingSecret(password),
       phone,
       expiresAt: Date.now() + 5 * 60 * 1000,
     };
@@ -199,11 +242,18 @@ module.exports.signupVerify = async (req, res) => {
       return res.redirect("/auth/signin");
     }
 
+    const pendingPassword = decryptPendingSecret(pending.passwordEnc);
+    if (!pendingPassword) {
+      delete req.session.pendingSignup;
+      req.flash("error", "Phiên đăng ký không hợp lệ. Hãy đăng ký lại.");
+      return res.redirect("/auth/signup");
+    }
+
     const keycloakId = await keycloak.createUser(
       {
         name: pending.fullName,
         email: pending.email,
-        password: pending.password,
+        password: pendingPassword,
       },
       CUSTOMER_ROLE,
     );
@@ -226,7 +276,7 @@ module.exports.signupVerify = async (req, res) => {
 
     delete req.session.pendingSignup;
     try {
-      const tokens = await keycloak.login(pending.email, pending.password);
+      const tokens = await keycloak.login(pending.email, pendingPassword);
       const tokenInfo = await keycloak.statusToken(tokens.access_token);
       if (!tokenInfo.active || tokenInfo.sub !== keycloakId) {
         throw new Error("Keycloak không xác thực được tài khoản mới");

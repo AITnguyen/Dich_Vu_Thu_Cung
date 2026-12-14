@@ -1,23 +1,24 @@
+// Model bảng KHACH_HANG (thông tin khách hàng)
 const db = require("../config/database");
 
 const allowedColumns = ["KH_ID", "KH_EMAIL", "KH_KEYCLOAK", "KH_SDT", "KH_CCCD"];
 
 module.exports.KHACH_HANG = async () => {
-  const query = [
-    "CREATE TABLE IF NOT EXISTS KHACH_HANG (",
-    "KH_ID INT AUTO_INCREMENT PRIMARY KEY,",
-    "KH_HOTEN VARCHAR(255) NOT NULL,",
-    "KH_EMAIL VARCHAR(255) UNIQUE NOT NULL,",
-    "KH_KEYCLOAK VARCHAR(255) UNIQUE,",
-    "KH_GIOITINH VARCHAR(50),",
-    "KH_SDT VARCHAR(20) UNIQUE,",
-    "KH_CCCD VARCHAR(20) UNIQUE,",
-    "KH_DIACHI VARCHAR(255),",
-    "KH_TRANGTHAI VARCHAR(50) DEFAULT 'active',",
-    "KH_ANH LONGTEXT,",
-    "KH_NGAYTAO DATE",
-    ")",
-  ].join(" ");
+  const query = `
+    CREATE TABLE IF NOT EXISTS KHACH_HANG (
+      KH_ID INT AUTO_INCREMENT PRIMARY KEY,
+      KH_HOTEN VARCHAR(150) NOT NULL,
+      KH_EMAIL VARCHAR(255) NOT NULL UNIQUE,
+      KH_KEYCLOAK VARCHAR(100) DEFAULT NULL UNIQUE,
+      KH_GIOITINH ENUM('Nam', 'Nữ', 'Khác') DEFAULT NULL,
+      KH_SDT VARCHAR(20) DEFAULT NULL UNIQUE,
+      KH_CCCD VARCHAR(20) DEFAULT NULL UNIQUE,
+      KH_DIACHI VARCHAR(255) DEFAULT NULL,
+      KH_TRANGTHAI ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+      KH_NGAYTAO DATE DEFAULT (CURRENT_DATE),
+      INDEX idx_kh_status_id (KH_TRANGTHAI, KH_ID)
+    )
+  `;
   await db.query(query);
 };
 

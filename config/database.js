@@ -7,5 +7,8 @@ const db = mysql.createPool({
   database: process.env.DATABASE,
   port: process.env.PORT_MYSQL,
   dateStrings: true,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
 });
 module.exports = db;

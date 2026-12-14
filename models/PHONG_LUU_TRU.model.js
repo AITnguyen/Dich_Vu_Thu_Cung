@@ -1,29 +1,28 @@
+// Model bảng PHONG (phòng lưu trú thú cưng)
 const db = require("../config/database");
 
 module.exports.PHONG_LUU_TRU = async () => {
-  let q = `
-  CREATE TABLE IF NOT EXISTS PHONG (
-    PHONG_ID INT AUTO_INCREMENT PRIMARY KEY,
-    PHONG_TEN VARCHAR(100) NOT NULL,
-    PHONG_SL INT CHECK(PHONG_SL > 0) NOT NULL,
-    PHONG_GIANGAY DECIMAL(10, 2) NOT NULL,
-    PHONG_TRANGTHAI VARCHAR(50) DEFAULT 'active', 
-    PHONG_MOTA LONGTEXT,
-    PHONG_ANH LONGTEXT,
-    PHONG_NGAYTAO LONGTEXT
-  )
+  const q = `
+    CREATE TABLE IF NOT EXISTS PHONG (
+      PHONG_ID INT AUTO_INCREMENT PRIMARY KEY,
+      PHONG_TEN VARCHAR(100) NOT NULL,
+      PHONG_SL SMALLINT UNSIGNED NOT NULL CHECK (PHONG_SL > 0),
+      PHONG_GIANGAY DECIMAL(12, 0) NOT NULL CHECK (PHONG_GIANGAY >= 0),
+      PHONG_TRANGTHAI ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+      PHONG_MOTA TEXT DEFAULT NULL,
+      PHONG_ANH VARCHAR(500) DEFAULT NULL,
+      PHONG_NGAYTAO DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_phong_status_id (PHONG_TRANGTHAI, PHONG_ID)
+    )
   `;
 
   try {
     await db.query(q);
-    console.log("Tao bang PHONG_LUU_TRU thanh cong");
   } catch (error) {
-    console.log("Tao bang PHONG_LUU_TRU that bai:", error.message);
+    console.error("Lỗi tạo bảng PHONG_LUU_TRU:", error.message);
   }
 };
 
-// Xoa phong
-// Xóa phòng chưa có lịch lưu trú
 module.exports.DELETE = async (id) => {
   const [result] = await db.query(
     `DELETE FROM PHONG

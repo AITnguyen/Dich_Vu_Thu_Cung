@@ -1,22 +1,5 @@
+// Hiển thị danh sách và chi tiết dịch vụ phía Client
 const db = require("../../config/database");
-
-module.exports.DICH_VU = async () => {
-  let q = `
-  CREATE TABLE IF NOT EXISTS dich_vu (
-    DV_ID INT AUTO_INCREMENT PRIMARY KEY,
-    DV_TEN VARCHAR(255) NOT NULL,
-    DV_GIA DECIMAL(10, 2) NOT NULL,
-    DV_MOTA LONGTEXT,
-    DV_TRANGTHAI VARCHAR(50) DEFAULT 'active'
-  )
-  `;
-  try {
-    await db.query(q);
-    console.log("Tao bang dich_vu thanh cong");
-  } catch (error) {
-    console.log("Tao bang dich_vu that bai", error);
-  }
-};
 
 module.exports.index = async (req, res) => {
   try {
@@ -40,7 +23,7 @@ module.exports.index = async (req, res) => {
       successMessage: req.flash("success")[0] || "",
     });
   } catch (error) {
-    console.log(error);
+    console.error("Lỗi tải danh sách dịch vụ:", error.message);
     res.redirect("/");
   }
 };

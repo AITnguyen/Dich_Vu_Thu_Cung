@@ -1,3 +1,4 @@
+// Model MongoDB lưu mã xác thực OTP tạm thời (tự xóa khi hết hạn)
 const mongoose = require("mongoose");
 
 const otpSchema = new mongoose.Schema(

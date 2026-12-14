@@ -1,3 +1,4 @@
+// Khởi tạo lại phiên đăng nhập an toàn (chống session fixation)
 module.exports.start = (req, sessionData) =>
   new Promise((resolve, reject) => {
     req.session.regenerate((error) => {

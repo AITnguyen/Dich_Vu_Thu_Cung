@@ -53,7 +53,8 @@ block main
         class="px-5 py-2 bg-n-200 hover:bg-n-300 text-n-800 rounded-lg font-semibold transition-all no-underline"
       ) Quay lại
 
-      a(
-        href=`/admin/rooms/edit/${room.PHONG_ID}`
-        class="px-5 py-2 btn-2 no-underline font-semibold"
-      ) Sửa phòng
+      if admin && admin.isHighestAdmin
+        a(
+          href=`/admin/rooms/edit/${room.PHONG_ID}`
+          class="px-5 py-2 btn-2 no-underline font-semibold"
+        ) Sửa phòng

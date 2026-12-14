@@ -1,55 +1,18 @@
+// Quản lý khách hàng và thú cưng phía Admin
 const db = require("../../config/database");
 const KHACH_HANG = require("../../models/KHACH_HANG.model");
 const THU_NUOI = require("../../models/THU_NUOI.model");
 const keycloak = require("../../server/keycloak.server");
+const {
+  getFlashMessages,
+  formatDate,
+  findOrCreateBreed,
+} = require("../../helper/common.helper");
 
 const PAGE_SIZE = 5;
 
-function getFlashMessages(req) {
-  return {
-    successMessage: req.flash("success")[0] || "",
-    errorMessage: req.flash("error")[0] || "",
-  };
-}
-
 function canManage(req) {
   return Boolean(req.authUser && req.authUser.isHighestAdmin);
-}
-
-function formatDate(value) {
-  if (!value) return "Chưa cập nhật";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return [
-    String(d.getDate()).padStart(2, "0"),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    d.getFullYear(),
-  ].join("/");
-}
-
-async function findOrCreateBreed(species, breedName) {
-  const cleanSpecies = String(species || "").trim() || "Thú cưng";
-  const cleanBreed = String(breedName || "").trim() || cleanSpecies;
-
-  const [existing] = await db.query(
-    `SELECT GIONG_ID
-     FROM GIONG
-     WHERE GIONG_LOAI = ? AND GIONG_TEN = ?
-     LIMIT 1`,
-    [cleanSpecies, cleanBreed],
-  );
-
-  if (existing.length) {
-    return existing[0].GIONG_ID;
-  }
-
-  const [inserted] = await db.query(
-    `INSERT INTO GIONG (GIONG_TEN, GIONG_LOAI)
-     VALUES (?, ?)`,
-    [cleanBreed, cleanSpecies],
-  );
-
-  return inserted.insertId || null;
 }
 
 // [GET] /admin/pets
@@ -102,7 +65,7 @@ module.exports.index = async (req, res) => {
     ];
 
     res.render("admin/pages/pets/index", {
-      pageTitle: "Quản lý Thú cưng & Khách hàng",
+      pageTitle: "Quản lý Khách hàng & Thú cưng",
       path: "/pets",
       customers,
       search,
@@ -208,7 +171,10 @@ module.exports.detail = async (req, res) => {
 // [POST] /admin/pets/status/:id
 module.exports.toggleStatus = async (req, res) => {
   if (!canManage(req)) {
-    req.flash("error", "Tài khoản của bạn không đủ cấp độ để thực hiện thao tác này.");
+    req.flash(
+      "error",
+      "Tài khoản của bạn không đủ cấp độ để thực hiện thao tác này.",
+    );
     return res.redirect("/admin/pets");
   }
 
@@ -225,7 +191,8 @@ module.exports.toggleStatus = async (req, res) => {
       return res.redirect("/admin/pets");
     }
 
-    const nextStatus = rows[0].KH_TRANGTHAI === "active" ? "inactive" : "active";
+    const nextStatus =
+      rows[0].KH_TRANGTHAI === "active" ? "inactive" : "active";
     if (rows[0].KH_KEYCLOAK) {
       await keycloak
         .changeStatus(rows[0].KH_KEYCLOAK, nextStatus === "active")
@@ -253,7 +220,10 @@ module.exports.toggleStatus = async (req, res) => {
 // [GET] /admin/pets/edit/:id
 module.exports.edit = async (req, res) => {
   if (!canManage(req)) {
-    req.flash("error", "Tài khoản của bạn không đủ cấp độ để chỉnh sửa khách hàng.");
+    req.flash(
+      "error",
+      "Tài khoản của bạn không đủ cấp độ để chỉnh sửa khách hàng.",
+    );
     return res.redirect("/admin/pets");
   }
 
@@ -286,7 +256,10 @@ module.exports.edit = async (req, res) => {
 // [POST] /admin/pets/edit/:id
 module.exports.editPost = async (req, res) => {
   if (!canManage(req)) {
-    req.flash("error", "Tài khoản của bạn không đủ cấp độ để chỉnh sửa khách hàng.");
+    req.flash(
+      "error",
+      "Tài khoản của bạn không đủ cấp độ để chỉnh sửa khách hàng.",
+    );
     return res.redirect("/admin/pets");
   }
 
@@ -314,15 +287,26 @@ module.exports.editPost = async (req, res) => {
     }
 
     if (phone) {
-      const dupPhone = await KHACH_HANG.findDuplicationUpdate("KH_SDT", phone, id);
+      const dupPhone = await KHACH_HANG.findDuplicationUpdate(
+        "KH_SDT",
+        phone,
+        id,
+      );
       if (dupPhone.length) {
-        req.flash("error", "Số điện thoại đã được sử dụng bởi khách hàng khác.");
+        req.flash(
+          "error",
+          "Số điện thoại đã được sử dụng bởi khách hàng khác.",
+        );
         return res.redirect(`/admin/pets/edit/${id}`);
       }
     }
 
     if (cccd) {
-      const dupCccd = await KHACH_HANG.findDuplicationUpdate("KH_CCCD", cccd, id);
+      const dupCccd = await KHACH_HANG.findDuplicationUpdate(
+        "KH_CCCD",
+        cccd,
+        id,
+      );
       if (dupCccd.length) {
         req.flash("error", "Số CCCD đã được sử dụng bởi khách hàng khác.");
         return res.redirect(`/admin/pets/edit/${id}`);

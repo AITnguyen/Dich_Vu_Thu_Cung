@@ -1,9 +1,12 @@
+// Quản lý và xác nhận lịch đặt dịch vụ/phòng lưu trú phía Admin
 const db = require("../../config/database");
+const HOA_DON = require("../../models/HOA_DON.model");
 
 const TABLES = {
   services: {
     table: "SU_DUNG_DICH_VU",
     id: "SDDV_ID",
+    amount: "SDDV_THANHTIEN",
     bookingStatus: "SDDV_TRANGTHAI_DAT",
     paymentMethod: "SDDV_PHUONGTHUCTT",
     paymentStatus: "SDDV_THANHTOAN",
@@ -11,14 +14,31 @@ const TABLES = {
   rooms: {
     table: "SU_DUNG_PHONG",
     id: "SDP_ID",
+    amount: "SDP_TONGTIEN",
     bookingStatus: "SDP_TRANGTHAI_DAT",
     paymentMethod: "SDP_PHUONGTHUCTT",
     paymentStatus: "SDP_THANHTOAN",
   },
 };
 
+const BOOKINGS_PAGE_SIZE = 10;
+
 module.exports.index = async (req, res) => {
   try {
+    const [[countRow]] = await db.query(
+      `SELECT
+         (SELECT COUNT(*) FROM SU_DUNG_DICH_VU) +
+         (SELECT COUNT(*) FROM SU_DUNG_PHONG) AS total`,
+    );
+    const totalRecords = Number(countRow?.total || 0);
+    const totalPage = Math.max(1, Math.ceil(totalRecords / BOOKINGS_PAGE_SIZE));
+    const requestedPage = Number.parseInt(req.query.page, 10);
+    const currentPage = Math.min(
+      Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+      totalPage,
+    );
+    const offset = (currentPage - 1) * BOOKINGS_PAGE_SIZE;
+
     const [rows] = await db.query(
       `SELECT * FROM (
          SELECT
@@ -59,7 +79,9 @@ module.exports.index = async (req, res) => {
          JOIN KHACH_HANG c ON c.KH_ID = p.KH_ID
          JOIN PHONG r ON r.PHONG_ID = s.PHONG_ID
        ) AS bookings
-       ORDER BY sortDate DESC`,
+       ORDER BY sortDate DESC
+       LIMIT ? OFFSET ?`,
+      [BOOKINGS_PAGE_SIZE, offset],
     );
 
     const bookings = rows.map((booking) => ({
@@ -71,6 +93,7 @@ module.exports.index = async (req, res) => {
       pageTitle: "Quản lý lịch đặt",
       path: "/bookings",
       bookings,
+      pagination: { currentPage, totalPage },
       successMessage: req.flash("success")[0] || "",
       errorMessage: req.flash("error")[0] || "",
     });
@@ -96,14 +119,14 @@ async function updateBooking(req, res, action) {
 
     if (action === "approve") {
       query = `UPDATE ${config.table}
-               SET ${config.bookingStatus} = 'DaXacNhan'
+               SET ${config.bookingStatus} = 'DaXacNhan', NV_ID = ?
                WHERE ${config.id} = ? AND ${config.bookingStatus} = 'ChoXacNhan'`;
-      params = [id];
+      params = [req.authUser?.NV_ID || null, id];
     } else if (action === "reject") {
       query = `UPDATE ${config.table}
-               SET ${config.bookingStatus} = 'TuChoi'
+               SET ${config.bookingStatus} = 'TuChoi', NV_ID = ?
                WHERE ${config.id} = ? AND ${config.bookingStatus} = 'ChoXacNhan'`;
-      params = [id];
+      params = [req.authUser?.NV_ID || null, id];
     } else {
       query = `UPDATE ${config.table}
                SET ${config.paymentStatus} = 'DaThanhToan'
@@ -118,6 +141,27 @@ async function updateBooking(req, res, action) {
     if (!result.affectedRows) {
       req.flash("error", "Lịch không còn ở trạng thái phù hợp để cập nhật.");
       return res.redirect("/admin/bookings");
+    }
+
+    if (action === "cash") {
+      const [infoRows] = await db.query(
+        `SELECT p.KH_ID AS customerId, b.${config.amount} AS amount
+         FROM ${config.table} b
+         JOIN THU_NUOI p ON p.TN_ID = b.TN_ID
+         WHERE b.${config.id} = ?
+         LIMIT 1`,
+        [id],
+      );
+      if (infoRows.length) {
+        await HOA_DON.INSERT({
+          KH_ID: infoRows[0].customerId,
+          NV_ID: req.authUser?.NV_ID || null,
+          HD_LOAI: req.params.type === "services" ? "service" : "room",
+          HD_MA_LICH: id,
+          HD_PHUONGTHUCTT: "TienMat",
+          HD_TONGTIEN: infoRows[0].amount,
+        });
+      }
     }
 
     req.flash(
@@ -152,7 +196,6 @@ module.exports.detail = async (req, res) => {
       query = `
         SELECT
           s.SDDV_ID AS id,
-          s.SDDV_SOLUONG AS quantity,
           DATE_FORMAT(s.SDDV_NGAYSUDUNG, '%d/%m/%Y %H:%i') AS startAt,
           s.SDDV_THANHTIEN AS amount,
           s.SDDV_TRANGTHAI_DAT AS bookingStatus,
@@ -194,7 +237,6 @@ module.exports.detail = async (req, res) => {
           DATE_FORMAT(s.SDP_NGAYTRA, '%d/%m/%Y') AS endAt,
           GREATEST(DATEDIFF(s.SDP_NGAYTRA, s.SDP_NGAYNHAN), 1) AS dayCount,
           s.SDP_TONGTIEN AS amount,
-          s.SDP_TRANGTHAI AS stayStatus,
           s.SDP_TRANGTHAI_DAT AS bookingStatus,
           s.SDP_PHUONGTHUCTT AS paymentMethod,
           s.SDP_THANHTOAN AS paymentStatus,
@@ -216,12 +258,14 @@ module.exports.detail = async (req, res) => {
           r.PHONG_MOTA AS itemDescription,
           r.PHONG_ANH AS itemImage,
           r.PHONG_TRANGTHAI AS itemStatus,
+          n.NV_HOTEN AS staffName,
           'rooms' AS type
         FROM SU_DUNG_PHONG s
         JOIN THU_NUOI p ON p.TN_ID = s.TN_ID
         LEFT JOIN GIONG g ON g.GIONG_ID = p.GIONG_ID
         JOIN KHACH_HANG c ON c.KH_ID = p.KH_ID
         JOIN PHONG r ON r.PHONG_ID = s.PHONG_ID
+        LEFT JOIN NHAN_VIEN n ON n.NV_ID = s.NV_ID
         WHERE s.SDP_ID = ?
         LIMIT 1
       `;

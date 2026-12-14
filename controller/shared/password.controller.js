@@ -1,8 +1,9 @@
-const KhachHang = require("../models/KHACH_HANG.model");
-const NhanVien = require("../models/NHAN_VIEN.model");
-const OTP = require("../helper/otp.helper");
-const sendMail = require("../helper/sendMail.helper");
-const keycloak = require("../server/keycloak.server");
+// Xử lý quên mật khẩu và đặt lại mật khẩu qua OTP cho Client và Admin
+const KhachHang = require("../../models/KHACH_HANG.model");
+const NhanVien = require("../../models/NHAN_VIEN.model");
+const OTP = require("../../helper/otp.helper");
+const sendMail = require("../../helper/sendMail.helper");
+const keycloak = require("../../server/keycloak.server");
 
 function basePath(type) {
   return type === "admin" ? "/admin/auth" : "/auth";

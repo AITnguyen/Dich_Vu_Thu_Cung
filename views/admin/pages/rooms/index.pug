@@ -17,12 +17,13 @@ block main
     .flex.items-center.gap-2
       +filterStatus(filterStatus)
 
-    a(
-      href="/admin/rooms/create"
-      class="btn-2 no-underline flex items-center gap-2"
-    )
-      i.fa-solid.fa-plus
-      span Thêm Phòng Mới
+    if admin && admin.isHighestAdmin
+      a(
+        href="/admin/rooms/create"
+        class="btn-2 no-underline flex items-center gap-2"
+      )
+        i.fa-solid.fa-plus
+        span Thêm Phòng Mới
 
   .card.bg-white.rounded-xl.shadow-sm.border.border-n-200.overflow-hidden
     table.table-admin
@@ -71,22 +72,23 @@ block main
                   )
                     span.ml-1 Chi tiết
 
-                  a(
-                    href=`/admin/rooms/edit/${room.id}`
-                    class="px-3 py-1.5 bg-p-100 text-p-700 rounded-lg font-semibold hover:bg-p-500 hover:text-white"
-                  ) Sửa
+                  if admin && admin.isHighestAdmin
+                    a(
+                      href=`/admin/rooms/edit/${room.id}`
+                      class="px-3 py-1.5 bg-p-100 text-p-700 rounded-lg font-semibold hover:bg-p-500 hover:text-white"
+                    ) Sửa
 
-                  form(
-                    action=`/admin/rooms/delete/${room.id}`
-                    method="POST"
-                    class="inline-block"
-                  )
-                    button(
-                      type="button"
-                      button-delete
-                      data-delete-label="phòng lưu trú"
-                      class="px-3 py-1.5 bg-red-100 text-danger-500 rounded-lg text-xs font-semibold hover:bg-red-200 transition-colors cursor-pointer"
-                    ) Xóa
+                    form(
+                      action=`/admin/rooms/delete/${room.id}`
+                      method="POST"
+                      class="inline-block"
+                    )
+                      button(
+                        type="button"
+                        button-delete
+                        data-delete-label="phòng lưu trú"
+                        class="px-3 py-1.5 bg-red-100 text-danger-500 rounded-lg text-xs font-semibold hover:bg-red-200 transition-colors cursor-pointer"
+                      ) Xóa
         else
           tr
             td(colspan="7" class="text-center py-8 text-n-500")

@@ -32,14 +32,26 @@ async function postForm(url, values) {
   return response.data;
 }
 
+let cachedAdminToken = "";
+let cachedAdminTokenExp = 0;
+
 async function getAdminToken() {
+  const now = Date.now();
+  if (cachedAdminToken && now < cachedAdminTokenExp) {
+    return cachedAdminToken;
+  }
+
   const value = config();
   const data = await postForm(realmUrl() + "/protocol/openid-connect/token", {
     grant_type: "client_credentials",
     client_id: value.clientId,
     client_secret: value.clientSecret,
   });
-  return data.access_token;
+
+  cachedAdminToken = data.access_token;
+  const expiresInSec = Math.max(Number(data.expires_in || 60) - 30, 10);
+  cachedAdminTokenExp = now + expiresInSec * 1000;
+  return cachedAdminToken;
 }
 
 async function adminHeaders() {

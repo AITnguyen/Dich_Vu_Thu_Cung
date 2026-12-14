@@ -1,7 +1,12 @@
+// Quản lý hồ sơ, thú cưng và mật khẩu khách hàng phía Client
 const db = require("../../config/database");
 const KhachHang = require("../../models/KHACH_HANG.model");
 const THU_NUOI = require("../../models/THU_NUOI.model");
 const keycloak = require("../../server/keycloak.server");
+const {
+  formatDate,
+  findOrCreateBreed,
+} = require("../../helper/common.helper");
 
 function render(req, res, pageTitle, view, extra) {
   res.render(
@@ -15,42 +20,6 @@ function render(req, res, pageTitle, view, extra) {
       extra || {},
     ),
   );
-}
-
-async function findOrCreateBreed(species, breedName) {
-  const cleanSpecies = String(species || "").trim() || "Thú cưng";
-  const cleanBreed = String(breedName || "").trim() || cleanSpecies;
-
-  const [existing] = await db.query(
-    `SELECT GIONG_ID
-     FROM GIONG
-     WHERE GIONG_LOAI = ? AND GIONG_TEN = ?
-     LIMIT 1`,
-    [cleanSpecies, cleanBreed],
-  );
-
-  if (existing.length) {
-    return existing[0].GIONG_ID;
-  }
-
-  const [inserted] = await db.query(
-    `INSERT INTO GIONG (GIONG_TEN, GIONG_LOAI)
-     VALUES (?, ?)`,
-    [cleanBreed, cleanSpecies],
-  );
-
-  return inserted.insertId || null;
-}
-
-function formatDate(value) {
-  if (!value) return "Chưa cập nhật";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return [
-    String(d.getDate()).padStart(2, "0"),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    d.getFullYear(),
-  ].join("/");
 }
 
 module.exports.detail = async (req, res) => {
@@ -239,6 +208,14 @@ module.exports.editPost = async (req, res) => {
 
   if (!fullName || fullName.length > 255) {
     req.flash("error", "Vui lòng nhập họ tên hợp lệ.");
+    return res.redirect("/user/edit");
+  }
+  if (phone && !/^0\d{9,10}$/.test(phone)) {
+    req.flash("error", "Số điện thoại không hợp lệ (10-11 chữ số, bắt đầu bằng 0).");
+    return res.redirect("/user/edit");
+  }
+  if (cccd && !/^\d{9,12}$/.test(cccd)) {
+    req.flash("error", "Số CCCD/CMND không hợp lệ (9-12 chữ số).");
     return res.redirect("/user/edit");
   }
 

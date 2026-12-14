@@ -1,3 +1,4 @@
+// Hiển thị danh sách và chi tiết phòng lưu trú phía Client
 const db = require("../../config/database");
 
 const ACTIVE_OCCUPANCY_SUBQUERY = `
@@ -6,7 +7,6 @@ const ACTIVE_OCCUPANCY_SUBQUERY = `
   WHERE s.PHONG_ID = p.PHONG_ID
     AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
     AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
-    AND COALESCE(s.SDP_TRANGTHAI, 'DangThue') != 'DaTra'
 `;
 
 module.exports.index = async (req, res) => {

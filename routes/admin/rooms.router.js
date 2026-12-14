@@ -1,16 +1,17 @@
 const express = require("express");
-const multer = require("multer");
 const router = express.Router();
 
 const controller = require("../../controller/admin/rooms.controller");
 const storageHelper = require("../../helper/storage.helper");
 const uploadCloud = require("../../middleware/uploadCloud.middleware");
+const { requireHighestAdmin } = require("../../middleware/auth.middleware");
 
-const upload = multer({ storage: storageHelper() });
+const upload = storageHelper.createImageUpload();
 
-router.get("/create", controller.create);
+router.get("/create", requireHighestAdmin, controller.create);
 router.post(
   "/create",
+  requireHighestAdmin,
   upload.single("thumbnail"),
   uploadCloud.upload,
   controller.createPost,
@@ -18,15 +19,16 @@ router.post(
 
 router.get("/detail/:id", controller.detail);
 
-router.get("/edit/:id", controller.edit);
+router.get("/edit/:id", requireHighestAdmin, controller.edit);
 router.post(
   "/edit/:id",
+  requireHighestAdmin,
   upload.single("thumbnail"),
   uploadCloud.upload,
   controller.editPatch,
 );
 
-router.post("/delete/:id", controller.delete);
+router.post("/delete/:id", requireHighestAdmin, controller.delete);
 router.get("/", controller.index);
 
 module.exports = router;

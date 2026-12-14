@@ -1,17 +1,9 @@
+// Quản lý dịch vụ thú cưng phía Admin
 const db = require("../../config/database");
 const dichVuModel = require("../../models/DICH_VU.model");
+const { getFlashMessages } = require("../../helper/common.helper");
 
 const PAGE_SIZE = 5;
-
-function getFlashMessages(req) {
-  const successMessages = req.flash("success");
-  const errorMessages = req.flash("error");
-
-  return {
-    successMessage: successMessages[0] || "",
-    errorMessage: errorMessages[0] || "",
-  };
-}
 
 function validateServiceForm(body) {
   const title = String(body.title || "").trim();
@@ -118,7 +110,7 @@ module.exports.index = async (req, res) => {
       ...getFlashMessages(req),
     });
   } catch (error) {
-    console.log("Lỗi lấy danh sách dịch vụ:", error);
+    console.error("Lỗi lấy danh sách dịch vụ:", error.message);
     res.redirect("/admin/dashboard");
   }
 };
@@ -155,7 +147,7 @@ module.exports.createPost = async (req, res) => {
     req.flash("success", "Thêm dịch vụ thành công.");
     res.redirect("/admin/services");
   } catch (error) {
-    console.log("Lỗi thêm dịch vụ:", error);
+    console.error("Lỗi thêm dịch vụ:", error.message);
     req.flash("error", "Thêm dịch vụ thất bại.");
     res.redirect("/admin/services/create");
   }
@@ -191,7 +183,7 @@ module.exports.detail = async (req, res) => {
       ...getFlashMessages(req),
     });
   } catch (error) {
-    console.log("Lỗi lấy chi tiết dịch vụ:", error);
+    console.error("Lỗi lấy chi tiết dịch vụ:", error.message);
     req.flash("error", "Không thể tải chi tiết dịch vụ.");
     res.redirect("/admin/services");
   }
@@ -223,7 +215,7 @@ module.exports.edit = async (req, res) => {
       ...getFlashMessages(req),
     });
   } catch (error) {
-    console.log("Lỗi lấy thông tin dịch vụ:", error);
+    console.error("Lỗi lấy thông tin dịch vụ:", error.message);
     req.flash("error", "Không thể tải thông tin dịch vụ.");
     res.redirect("/admin/services");
   }
@@ -270,7 +262,7 @@ module.exports.editPatch = async (req, res) => {
     req.flash("success", "Cập nhật dịch vụ thành công.");
     res.redirect("/admin/services");
   } catch (error) {
-    console.log("Lỗi cập nhật dịch vụ:", error);
+    console.error("Lỗi cập nhật dịch vụ:", error.message);
     req.flash("error", "Cập nhật dịch vụ thất bại.");
     res.redirect(`/admin/services/edit/${id}`);
   }
@@ -322,7 +314,7 @@ module.exports.deleteItem = async (req, res) => {
     req.flash("success", "Xóa dịch vụ thành công.");
     res.redirect("/admin/services");
   } catch (error) {
-    console.log("Lỗi xóa dịch vụ:", error);
+    console.error("Lỗi xóa dịch vụ:", error.message);
     req.flash("error", "Xóa dịch vụ thất bại.");
     res.redirect("/admin/services");
   }

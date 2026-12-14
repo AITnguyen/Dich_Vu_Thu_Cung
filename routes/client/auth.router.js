@@ -1,26 +1,27 @@
 const express = require("express");
 const router = express.Router();
 const controller = require("../../controller/client/auth.controller");
-const passwordController = require("../../controller/password.controller");
+const passwordController = require("../../controller/shared/password.controller");
+const { authLimiter, otpLimiter } = require("../../middleware/rateLimit.middleware");
 
 router.get("/signin", controller.signin);
-router.post("/signin", controller.signinPost);
+router.post("/signin", authLimiter, controller.signinPost);
 router.get("/signup", controller.signup);
-router.post("/signup", controller.signupPost);
+router.post("/signup", otpLimiter, controller.signupPost);
 router.get("/otp", controller.otp);
-router.post("/otp", controller.signupVerify);
+router.post("/otp", otpLimiter, controller.signupVerify);
 router.post("/signout", controller.signout);
 
 router.get("/forgot-password", (req, res) =>
   passwordController.forgotPage(req, res, "customer"),
 );
-router.post("/forgot-password", (req, res) =>
+router.post("/forgot-password", otpLimiter, (req, res) =>
   passwordController.sendResetOtp(req, res, "customer"),
 );
 router.get("/reset-password", (req, res) =>
   passwordController.resetPage(req, res, "customer"),
 );
-router.post("/reset-password", (req, res) =>
+router.post("/reset-password", otpLimiter, (req, res) =>
   passwordController.resetPassword(req, res, "customer"),
 );
 

@@ -1,3 +1,4 @@
+// Hiển thị trang chủ và dịch vụ nổi bật phía Client
 const db = require("../../config/database");
 
 module.exports.index = async (req, res) => {

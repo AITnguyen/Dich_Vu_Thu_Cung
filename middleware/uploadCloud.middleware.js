@@ -1,3 +1,5 @@
+// Middleware tải ảnh lên Cloudinary và tự xóa file tạm sau khi xong
+const fs = require("fs");
 const cloudinary = require("../config/cloudinary");
 
 module.exports.upload = async (req, res, next) => {
@@ -9,6 +11,8 @@ module.exports.upload = async (req, res, next) => {
     } catch (error) {
       console.log("Lỗi upload ảnh lên Cloudinary:", error);
       req.body.thumbnail = "";
+    } finally {
+      await fs.promises.unlink(req.file.path).catch(() => {});
     }
   } else {
     // Nếu không chọn file mới, giữ nguyên hoặc để trống tùy ngữ cảnh

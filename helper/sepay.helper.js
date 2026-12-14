@@ -1,3 +1,4 @@
+// Tạo dữ liệu và chữ ký HMAC-SHA256 cho form thanh toán SePay
 const crypto = require("crypto");
 
 const SIGNED_FIELDS = [

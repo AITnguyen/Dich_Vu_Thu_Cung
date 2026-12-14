@@ -1,4 +1,19 @@
+// Gửi email mã OTP qua SMTP bằng Nodemailer
 const nodemailer = require("nodemailer");
+
+let cachedTransporter = null;
+let cachedMailUser = "";
+
+function getTransporter(user, password) {
+  if (!cachedTransporter || cachedMailUser !== user) {
+    cachedTransporter = nodemailer.createTransport({
+      service: process.env.MAIL_SERVICE || "gmail",
+      auth: { user, pass: password },
+    });
+    cachedMailUser = user;
+  }
+  return cachedTransporter;
+}
 
 module.exports.sendOtp = async (email, code, purposeText) => {
   const user = process.env.MAIL_USER;
@@ -8,10 +23,7 @@ module.exports.sendOtp = async (email, code, purposeText) => {
     throw new Error("Thiếu MAIL_USER hoặc MAIL_APP_PASSWORD trong file .env");
   }
 
-  const transporter = nodemailer.createTransport({
-    service: process.env.MAIL_SERVICE || "gmail",
-    auth: { user, pass: password },
-  });
+  const transporter = getTransporter(user, password);
 
   await transporter.sendMail({
     from: process.env.MAIL_FROM || user,

@@ -6,6 +6,7 @@ const authRouter = require("./auth.router");
 const authMiddleware = require("../../middleware/auth.middleware");
 const bookingsRouter = require("./bookings.router");
 const petsRouter = require("./pets.router");
+const settingsRouter = require("./settings.router");
 
 module.exports = (app) => {
   const PATH_ADMIN = systemConfig.prefixAdmin;
@@ -30,5 +31,11 @@ module.exports = (app) => {
     PATH_ADMIN + "/bookings",
     authMiddleware.requireAdmin,
     bookingsRouter,
+  );
+
+  app.use(
+    PATH_ADMIN + "/settings",
+    authMiddleware.requireAdmin,
+    settingsRouter,
   );
 };

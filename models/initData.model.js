@@ -1,3 +1,4 @@
+// Khởi tạo toàn bộ bảng MySQL khi khởi động ứng dụng
 const CHUC_VU = require("./CHUC_VU.model");
 const NHAN_VIEN = require("./NHAN_VIEN.model");
 const KHACH_HANG = require("./KHACH_HANG.model");

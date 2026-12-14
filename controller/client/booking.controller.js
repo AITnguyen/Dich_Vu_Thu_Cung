@@ -1,6 +1,12 @@
+// Đặt dịch vụ, đặt phòng lưu trú và thanh toán SePay phía Client
 const crypto = require("crypto");
 const db = require("../../config/database");
 const sepay = require("../../helper/sepay.helper");
+const HOA_DON = require("../../models/HOA_DON.model");
+const {
+  positiveId,
+  getFlashMessages: pageMessages,
+} = require("../../helper/common.helper");
 
 const TIME_SLOTS = [
   "08:00",
@@ -40,9 +46,10 @@ const ROOM_STATUS = {
   prefix: "PH",
 };
 
-function positiveId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
+function userError(message) {
+  const err = new Error(message);
+  err.isUserError = true;
+  return err;
 }
 
 function isIsoDate(value) {
@@ -75,13 +82,6 @@ function addDays(dateText, days) {
     String(date.getUTCMonth() + 1).padStart(2, "0"),
     String(date.getUTCDate()).padStart(2, "0"),
   ].join("-");
-}
-
-function pageMessages(req) {
-  return {
-    errorMessage: req.flash("error")[0] || "",
-    successMessage: req.flash("success")[0] || "",
-  };
 }
 
 async function loadPets(customerId) {
@@ -246,10 +246,10 @@ module.exports.servicePost = async (req, res) => {
 
     await db.query(
       `INSERT INTO SU_DUNG_DICH_VU
-        (TN_ID, DV_ID, NV_ID, SDDV_SOLUONG, SDDV_NGAYSUDUNG,
+        (TN_ID, DV_ID, NV_ID, SDDV_NGAYSUDUNG,
          SDDV_THANHTIEN, SDDV_TRANGTHAI_DAT, SDDV_PHUONGTHUCTT,
          SDDV_THANHTOAN)
-       VALUES (?, ?, NULL, 1, ?, ?, 'ChoXacNhan', ?, 'ChuaThanhToan')`,
+       VALUES (?, ?, NULL, ?, ?, 'ChoXacNhan', ?, 'ChuaThanhToan')`,
       [petId, serviceId, appointmentAt, amount, paymentMethod],
     );
 
@@ -284,7 +284,6 @@ module.exports.roomForm = async (req, res) => {
                 WHERE s.PHONG_ID = p.PHONG_ID
                   AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
                   AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
-                  AND COALESCE(s.SDP_TRANGTHAI, 'DangThue') != 'DaTra'
               ) AS occupiedCount
        FROM PHONG p
        WHERE p.PHONG_ID = ? AND p.PHONG_TRANGTHAI = 'active'`,
@@ -337,9 +336,13 @@ module.exports.roomPost = async (req, res) => {
     !isIsoDate(checkIn) ||
     checkIn < localToday() ||
     !Number.isInteger(days) ||
-    days < 1
+    days < 1 ||
+    days > 90
   ) {
-    req.flash("error", "Vui lòng nhập ngày nhận và số ngày hợp lệ.");
+    req.flash(
+      "error",
+      "Vui lòng nhập ngày nhận hợp lệ và số ngày từ 1 đến 90 ngày.",
+    );
     return res.redirect(`/booking/rooms/${req.params.id}`);
   }
 
@@ -363,7 +366,7 @@ module.exports.roomPost = async (req, res) => {
     );
 
     if (!roomRows.length) {
-      throw new Error("Phòng lưu trú không hợp lệ.");
+      throw userError("Phòng lưu trú không hợp lệ.");
     }
 
     const [activeRows] = await connection.query(
@@ -372,13 +375,12 @@ module.exports.roomPost = async (req, res) => {
        WHERE PHONG_ID = ?
          AND (SDP_NGAYTRA IS NULL OR SDP_NGAYTRA > NOW())
          AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan')
-             NOT IN ('TuChoi', 'DaHuy', 'Huy')
-         AND COALESCE(SDP_TRANGTHAI, 'DangThue') != 'DaTra'`,
+             NOT IN ('TuChoi', 'DaHuy', 'Huy')`,
       [roomId],
     );
 
     if (Number(activeRows[0].total) >= Number(roomRows[0].PHONG_SL)) {
-      throw new Error("Phòng lưu trú hiện đã đầy, không thể đặt thêm.");
+      throw userError("Phòng lưu trú hiện đã đầy, không thể đặt thêm.");
     }
 
     const petId = await resolveOrCreatePet(
@@ -388,7 +390,7 @@ module.exports.roomPost = async (req, res) => {
     );
 
     if (!petId) {
-      throw new Error("Vui lòng chọn thú cưng hoặc nhập tên thú cưng mới.");
+      throw userError("Vui lòng chọn thú cưng hoặc nhập tên thú cưng mới.");
     }
 
     const [overlapRows] = await connection.query(
@@ -398,13 +400,12 @@ module.exports.roomPost = async (req, res) => {
          AND SDP_NGAYNHAN < ?
          AND (SDP_NGAYTRA IS NULL OR SDP_NGAYTRA > ?)
          AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan')
-             NOT IN ('TuChoi', 'DaHuy', 'Huy')
-         AND COALESCE(SDP_TRANGTHAI, 'DangThue') != 'DaTra'`,
+             NOT IN ('TuChoi', 'DaHuy', 'Huy')`,
       [roomId, `${checkOut} 00:00:00`, `${checkIn} 00:00:00`],
     );
 
     if (Number(overlapRows[0].total) >= Number(roomRows[0].PHONG_SL)) {
-      throw new Error("Phòng đã hết chỗ trong khoảng ngày bạn chọn.");
+      throw userError("Phòng đã hết chỗ trong khoảng ngày bạn chọn.");
     }
 
     const [petOverlapRows] = await connection.query(
@@ -419,20 +420,19 @@ module.exports.roomPost = async (req, res) => {
     );
 
     if (Number(petOverlapRows[0].total) > 0) {
-      throw new Error("Thú cưng đã có lịch lưu trú trùng ngày.");
+      throw userError("Thú cưng đã có lịch lưu trú trùng ngày.");
     }
 
     const total = Math.round(Number(roomRows[0].PHONG_GIANGAY) * days);
     if (!Number.isSafeInteger(total) || total <= 0) {
-      throw new Error("Tổng tiền phòng không hợp lệ.");
+      throw userError("Tổng tiền phòng không hợp lệ.");
     }
 
     await connection.query(
       `INSERT INTO SU_DUNG_PHONG
         (TN_ID, PHONG_ID, SDP_NGAYNHAN, SDP_NGAYTRA, SDP_TONGTIEN,
-         SDP_TRANGTHAI, SDP_TRANGTHAI_DAT, SDP_PHUONGTHUCTT,
-         SDP_THANHTOAN)
-       VALUES (?, ?, ?, ?, ?, NULL, 'ChoXacNhan', ?, 'ChuaThanhToan')`,
+         SDP_TRANGTHAI_DAT, SDP_PHUONGTHUCTT, SDP_THANHTOAN)
+       VALUES (?, ?, ?, ?, ?, 'ChoXacNhan', ?, 'ChuaThanhToan')`,
       [
         petId,
         roomId,
@@ -452,7 +452,12 @@ module.exports.roomPost = async (req, res) => {
   } catch (error) {
     await connection.rollback();
     console.error("Lỗi tạo lịch phòng:", error.message);
-    req.flash("error", error.message || "Không thể tạo lịch phòng.");
+    req.flash(
+      "error",
+      error.isUserError
+        ? error.message
+        : "Không thể tạo lịch phòng. Vui lòng thử lại.",
+    );
     return res.redirect(`/booking/rooms/${roomId}`);
   } finally {
     connection.release();
@@ -575,13 +580,15 @@ async function checkout(req, res, config) {
     });
 
     res.render("client/pages/booking/sepay-checkout", {
-      pageTitle: "Thanh toán SePay Sandbox",
-      action: "https://pay-sandbox.sepay.vn/v1/checkout/init",
+      pageTitle: "Thanh toán trực tuyến SePay",
+      action:
+        process.env.SEPAY_CHECKOUT_URL ||
+        "https://pay-sandbox.sepay.vn/v1/checkout/init",
       fields,
     });
   } catch (error) {
     console.error("Lỗi tạo form SePay:", error.message);
-    req.flash("error", error.message || "Không thể bắt đầu thanh toán.");
+    req.flash("error", "Không thể bắt đầu thanh toán. Vui lòng thử lại.");
     res.redirect("/booking/history");
   }
 }
@@ -616,12 +623,13 @@ function hasValidIpnSecret(req) {
 
 async function markPaidByInvoice(config, invoice, amount) {
   const [rows] = await db.query(
-    `SELECT ${config.id} AS id, ${config.amount} AS amount
-     FROM ${config.table}
-     WHERE ${config.invoice} = ?
-       AND ${config.bookingStatus} = 'DaXacNhan'
-       AND ${config.paymentMethod} = 'SePay'
-       AND ${config.paymentStatus} = 'ChuaThanhToan'
+    `SELECT b.${config.id} AS id, b.${config.amount} AS amount, p.KH_ID AS customerId
+     FROM ${config.table} b
+     JOIN THU_NUOI p ON p.TN_ID = b.${config.petId}
+     WHERE b.${config.invoice} = ?
+       AND b.${config.bookingStatus} = 'DaXacNhan'
+       AND b.${config.paymentMethod} = 'SePay'
+       AND b.${config.paymentStatus} = 'ChuaThanhToan'
      LIMIT 1`,
     [invoice],
   );
@@ -635,7 +643,7 @@ async function markPaidByInvoice(config, invoice, amount) {
     return;
   }
 
-  await db.query(
+  const [updateResult] = await db.query(
     `UPDATE ${config.table}
      SET ${config.paymentStatus} = 'DaThanhToan'
      WHERE ${config.id} = ?
@@ -643,6 +651,17 @@ async function markPaidByInvoice(config, invoice, amount) {
        AND ${config.paymentStatus} = 'ChuaThanhToan'`,
     [rows[0].id, invoice],
   );
+
+  if (updateResult.affectedRows > 0) {
+    await HOA_DON.INSERT({
+      KH_ID: rows[0].customerId,
+      NV_ID: null,
+      HD_LOAI: config.prefix === "DV" ? "service" : "room",
+      HD_MA_LICH: rows[0].id,
+      HD_PHUONGTHUCTT: "SePay",
+      HD_TONGTIEN: rows[0].amount,
+    });
+  }
 }
 
 module.exports.sepayIpn = async (req, res) => {

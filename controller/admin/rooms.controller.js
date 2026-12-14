@@ -1,17 +1,9 @@
+// Quản lý phòng lưu trú phía Admin
 const db = require("../../config/database");
 const phongModel = require("../../models/PHONG_LUU_TRU.model");
+const { getFlashMessages } = require("../../helper/common.helper");
 
 const PAGE_SIZE = 5;
-
-function getFlashMessages(req) {
-  const successMessages = req.flash("success");
-  const errorMessages = req.flash("error");
-
-  return {
-    successMessage: successMessages[0] || "",
-    errorMessage: errorMessages[0] || "",
-  };
-}
 
 function validateRoomForm(body) {
   const title = String(body.title || "").trim();
@@ -88,7 +80,6 @@ module.exports.index = async (req, res) => {
           WHERE s.PHONG_ID = p.PHONG_ID
             AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
             AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
-            AND COALESCE(s.SDP_TRANGTHAI, 'DangThue') != 'DaTra'
         ) AS occupiedCount
       FROM PHONG p
       WHERE 1=1
@@ -143,7 +134,7 @@ module.exports.index = async (req, res) => {
       ...getFlashMessages(req),
     });
   } catch (error) {
-    console.log("Lỗi lấy danh sách phòng lưu trú:", error);
+    console.error("Lỗi lấy danh sách phòng lưu trú:", error.message);
     res.redirect("/admin/dashboard");
   }
 };
@@ -181,7 +172,7 @@ module.exports.createPost = async (req, res) => {
     req.flash("success", "Thêm phòng lưu trú thành công.");
     res.redirect("/admin/rooms");
   } catch (error) {
-    console.log("Lỗi thêm phòng lưu trú:", error);
+    console.error("Lỗi thêm phòng lưu trú:", error.message);
     req.flash("error", "Thêm phòng lưu trú thất bại.");
     res.redirect("/admin/rooms/create");
   }
@@ -213,7 +204,7 @@ module.exports.edit = async (req, res) => {
       ...getFlashMessages(req),
     });
   } catch (error) {
-    console.log("Lỗi lấy thông tin phòng:", error);
+    console.error("Lỗi lấy thông tin phòng:", error.message);
     req.flash("error", "Không thể tải thông tin phòng.");
     res.redirect("/admin/rooms");
   }
@@ -260,7 +251,7 @@ module.exports.editPatch = async (req, res) => {
     req.flash("success", "Cập nhật phòng lưu trú thành công.");
     res.redirect("/admin/rooms");
   } catch (error) {
-    console.log("Lỗi cập nhật phòng lưu trú:", error);
+    console.error("Lỗi cập nhật phòng lưu trú:", error.message);
     req.flash("error", "Cập nhật phòng lưu trú thất bại.");
     res.redirect(`/admin/rooms/edit/${id}`);
   }
@@ -312,7 +303,7 @@ module.exports.delete = async (req, res) => {
     req.flash("success", "Xóa phòng lưu trú thành công.");
     res.redirect("/admin/rooms");
   } catch (error) {
-    console.log("Lỗi xóa phòng lưu trú:", error);
+    console.error("Lỗi xóa phòng lưu trú:", error.message);
     req.flash("error", "Xóa phòng lưu trú thất bại.");
     res.redirect("/admin/rooms");
   }
@@ -336,7 +327,6 @@ module.exports.detail = async (req, res) => {
           WHERE s.PHONG_ID = p.PHONG_ID
             AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
             AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
-            AND COALESCE(s.SDP_TRANGTHAI, 'DangThue') != 'DaTra'
         ) AS occupiedCount
        FROM PHONG p
        WHERE p.PHONG_ID = ?`,
@@ -363,7 +353,7 @@ module.exports.detail = async (req, res) => {
       ...getFlashMessages(req),
     });
   } catch (error) {
-    console.log("Lỗi lấy chi tiết phòng lưu trú:", error);
+    console.error("Lỗi lấy chi tiết phòng lưu trú:", error.message);
     req.flash("error", "Không thể tải chi tiết phòng.");
     res.redirect("/admin/rooms");
   }
