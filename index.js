@@ -27,7 +27,12 @@ if (!sessionSecret) {
   throw new Error("Cần khai báo SESSION_SECRET trong file .env");
 }
 
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  }),
+);
 app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "pug");
 app.use(express.static(path.join(__dirname, "public")));
@@ -85,6 +90,9 @@ app.use(authMiddleware.attachSessionUser);
 app.use((req, res, next) => {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
   if (req.path === "/booking/sepay/ipn") return next();
+  const fetchSite = String(req.get("Sec-Fetch-Site") || "").toLowerCase();
+  if (fetchSite === "same-origin") return next();
+
   const origin = req.get("Origin");
   if (!origin) return next();
 
