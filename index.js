@@ -87,16 +87,36 @@ app.use((req, res, next) => {
   if (req.path === "/booking/sepay/ipn") return next();
   const origin = req.get("Origin");
   if (!origin) return next();
+
+  let originHost = "";
   try {
-    const originHost = new URL(origin).host;
-    const reqHost = req.get("host");
-    const baseHost = process.env.APP_BASE_URL
-      ? new URL(process.env.APP_BASE_URL).host
-      : "";
-    if (originHost === reqHost || (baseHost && originHost === baseHost)) {
-      return next();
-    }
-  } catch {}
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    return res.status(403).send("Yêu cầu không hợp lệ (CSRF).");
+  }
+
+  const allowedHosts = new Set();
+  const addHost = (val) => {
+    if (val) allowedHosts.add(String(val).trim().toLowerCase());
+  };
+
+  addHost(req.get("host"));
+  for (const h of String(req.get("x-forwarded-host") || "").split(",")) {
+    addHost(h);
+  }
+  addHost(process.env.VERCEL_URL);
+  addHost(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+
+  const baseRaw = String(process.env.APP_BASE_URL || "").trim();
+  if (baseRaw) {
+    try {
+      addHost(new URL(baseRaw).host);
+    } catch {}
+  }
+
+  if (allowedHosts.has(originHost)) {
+    return next();
+  }
   return res.status(403).send("Yêu cầu không hợp lệ (CSRF).");
 });
 

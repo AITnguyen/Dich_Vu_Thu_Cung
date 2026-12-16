@@ -23,7 +23,7 @@ module.exports.createCheckoutFields = ({
 }) => {
   const merchant = process.env.SEPAY_MERCHANT_ID;
   const secret = process.env.SEPAY_SECRET_KEY;
-  const baseUrl = String(process.env.APP_BASE_URL || "").replace(/\/+$/, "");
+  const baseUrl = String(process.env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
 
   if (!merchant || !secret || !baseUrl) {
     throw new Error("Thiếu cấu hình SePay trong file .env.");
