@@ -108,10 +108,12 @@ block main
             )
             span Đã khóa
 
-      div(class="flex items-center gap-3 pt-4")
-        button(type="submit" class="btn-2 cursor-pointer border-0")
-          | Cập nhật
+      div(class="flex justify-end items-center gap-3 pt-4")
         a(
-          href=`/admin/pets/detail/${customer.KH_ID}`
-          class="px-5 py-2 bg-n-200 hover:bg-n-300 text-n-800 rounded-lg font-semibold transition-all no-underline"
+          href="/admin/pets"
+          class="px-5 py-2 bg-n-200 hover:bg-n-300 text-n-800 rounded-lg font-semibold transition-all no-underline text-center"
         ) Hủy
+        button(
+          type="submit"
+          class="px-5 py-2 btn-2 no-underline cursor-pointer text-center"
+        ) Cập nhật

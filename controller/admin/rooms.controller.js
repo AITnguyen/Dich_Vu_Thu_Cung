@@ -79,7 +79,7 @@ module.exports.index = async (req, res) => {
           FROM SU_DUNG_PHONG s
           WHERE s.PHONG_ID = p.PHONG_ID
             AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
-            AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+            AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')
         ) AS occupiedCount
       FROM PHONG p
       WHERE 1=1
@@ -238,6 +238,24 @@ module.exports.editPatch = async (req, res) => {
     }
 
     const { title, capacity, price, status, description } = validation.values;
+
+    const [[activeBookingRow]] = await db.query(
+      `SELECT COUNT(*) AS total
+       FROM SU_DUNG_PHONG
+       WHERE PHONG_ID = ?
+         AND (SDP_NGAYTRA IS NULL OR SDP_NGAYTRA > NOW())
+         AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')`,
+      [id],
+    );
+    const activeBookings = Number(activeBookingRow?.total || 0);
+    if (capacity < activeBookings) {
+      req.flash(
+        "error",
+        `Phòng hiện đang có ${activeBookings} thú cưng lưu trú/đặt lịch, không thể giảm sức chứa xuống dưới ${activeBookings}.`,
+      );
+      return res.redirect(`/admin/rooms/edit/${id}`);
+    }
+
     const thumbnail = req.body.thumbnail || rows[0].PHONG_ANH || "";
 
     await db.query(
@@ -326,7 +344,7 @@ module.exports.detail = async (req, res) => {
           FROM SU_DUNG_PHONG s
           WHERE s.PHONG_ID = p.PHONG_ID
             AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
-            AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+            AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')
         ) AS occupiedCount
        FROM PHONG p
        WHERE p.PHONG_ID = ?`,

@@ -66,6 +66,30 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  document.querySelectorAll("[button-confirm]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const formTarget = button.closest("form");
+      if (!formTarget) return;
+
+      const title = button.getAttribute("data-confirm-title") || "Xác nhận?";
+      const text =
+        button.getAttribute("data-confirm-text") ||
+        "Bạn có chắc chắn muốn thực hiện thao tác này không?";
+      Swal.fire({
+        title,
+        text,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Đồng ý",
+        cancelButtonText: "Hủy",
+      }).then((result) => {
+        if (result.isConfirmed) formTarget.submit();
+      });
+    });
+  });
+
   document.querySelectorAll("[data-detail-popup]").forEach((link) => {
     link.addEventListener("click", async (e) => {
       e.preventDefault();
@@ -114,6 +138,15 @@ document.addEventListener("DOMContentLoaded", () => {
         document.body.style.overflow = "hidden";
         document.addEventListener("keydown", onKeyDown);
       } catch {
+        if (!navigator.onLine && typeof Swal !== "undefined") {
+          Swal.fire({
+            title: "Mất kết nối mạng",
+            text: "Không thể tải thông tin chi tiết. Vui lòng kiểm tra kết nối mạng và thử lại.",
+            icon: "error",
+            confirmButtonText: "Đóng",
+          });
+          return;
+        }
         window.location.href = link.href;
       }
     });

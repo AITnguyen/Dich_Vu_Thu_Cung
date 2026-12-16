@@ -1,5 +1,7 @@
 const axios = require("axios");
 
+const kcHttp = axios.create({ timeout: 10000 });
+
 function config() {
   const url = String(process.env.KEYCLOAK_URL || "").replace(/\/+$/, "");
   const realm = process.env.KEYCLOAK_REALM;
@@ -26,7 +28,7 @@ function adminUrl() {
 }
 
 async function postForm(url, values) {
-  const response = await axios.post(url, new URLSearchParams(values), {
+  const response = await kcHttp.post(url, new URLSearchParams(values), {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
   });
   return response.data;
@@ -100,7 +102,7 @@ module.exports.logout = async (refreshToken) => {
 };
 
 module.exports.checkUsername = async (email) => {
-  const response = await axios.get(adminUrl() + "/users", {
+  const response = await kcHttp.get(adminUrl() + "/users", {
     params: { username: email, exact: true },
     headers: await adminHeaders(),
   });
@@ -108,7 +110,7 @@ module.exports.checkUsername = async (email) => {
 };
 
 module.exports.getRealmRoles = async (userId) => {
-  const response = await axios.get(
+  const response = await kcHttp.get(
     adminUrl() +
       "/users/" +
       encodeURIComponent(userId) +
@@ -119,12 +121,12 @@ module.exports.getRealmRoles = async (userId) => {
 };
 
 module.exports.setRole = async (userId, roleName) => {
-  const roleResponse = await axios.get(
+  const roleResponse = await kcHttp.get(
     adminUrl() + "/roles/" + encodeURIComponent(roleName),
     { headers: await adminHeaders() },
   );
 
-  await axios.post(
+  await kcHttp.post(
     adminUrl() +
       "/users/" +
       encodeURIComponent(userId) +
@@ -139,7 +141,7 @@ module.exports.setRole = async (userId, roleName) => {
 };
 
 module.exports.createUser = async (data, roleName) => {
-  const response = await axios.post(
+  const response = await kcHttp.post(
     adminUrl() + "/users",
     {
       username: data.email,
@@ -180,7 +182,7 @@ module.exports.createUser = async (data, roleName) => {
 };
 
 module.exports.resetPassword = async (userId, newPassword) => {
-  await axios.put(
+  await kcHttp.put(
     adminUrl() + "/users/" + encodeURIComponent(userId) + "/reset-password",
     { type: "password", value: newPassword, temporary: false },
     {
@@ -192,7 +194,7 @@ module.exports.resetPassword = async (userId, newPassword) => {
 };
 
 module.exports.logoutUserSessions = async (userId) => {
-  await axios.post(
+  await kcHttp.post(
     adminUrl() + "/users/" + encodeURIComponent(userId) + "/logout",
     {},
     { headers: await adminHeaders() },
@@ -200,14 +202,14 @@ module.exports.logoutUserSessions = async (userId) => {
 };
 
 module.exports.deleteUser = async (userId) => {
-  await axios.delete(adminUrl() + "/users/" + encodeURIComponent(userId), {
+  await kcHttp.delete(adminUrl() + "/users/" + encodeURIComponent(userId), {
     headers: await adminHeaders(),
   });
 };
 
 module.exports.changeStatus = async (userId, enabled) => {
   if (!userId) return;
-  await axios.put(
+  await kcHttp.put(
     adminUrl() + "/users/" + encodeURIComponent(userId),
     { enabled: Boolean(enabled) },
     {

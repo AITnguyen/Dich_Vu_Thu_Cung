@@ -35,7 +35,7 @@ block main
               id="petId"
               name="petId"
               class="w-full rounded-lg border border-n-200 p-3"
-              onchange="document.getElementById('newPetFields').style.display = this.value === 'new' ? 'block' : 'none'"
+              onchange="const isNew = this.value === 'new'; document.getElementById('newPetFields').style.display = isNew ? 'block' : 'none'; document.getElementById('newPetName').required = isNew;"
             )
               each pet in pets
                 option(value=pet.id)= pet.label || pet.name
@@ -55,6 +55,7 @@ block main
               id="newPetName"
               type="text"
               name="newPetName"
+              required=(!(pets && pets.length))
               placeholder="Ví dụ: Miu, Lu, Bông..."
               class="w-full rounded-lg border border-n-200 bg-white p-3"
             )
@@ -110,6 +111,7 @@ block main
             type="number"
             name="days"
             min="1"
+            max="90"
             step="1"
             value="1"
             required

@@ -283,7 +283,7 @@ module.exports.roomForm = async (req, res) => {
                 FROM SU_DUNG_PHONG s
                 WHERE s.PHONG_ID = p.PHONG_ID
                   AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
-                  AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+                  AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')
               ) AS occupiedCount
        FROM PHONG p
        WHERE p.PHONG_ID = ? AND p.PHONG_TRANGTHAI = 'active'`,
@@ -375,7 +375,7 @@ module.exports.roomPost = async (req, res) => {
        WHERE PHONG_ID = ?
          AND (SDP_NGAYTRA IS NULL OR SDP_NGAYTRA > NOW())
          AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan')
-             NOT IN ('TuChoi', 'DaHuy', 'Huy')`,
+             NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')`,
       [roomId],
     );
 
@@ -400,7 +400,7 @@ module.exports.roomPost = async (req, res) => {
          AND SDP_NGAYNHAN < ?
          AND (SDP_NGAYTRA IS NULL OR SDP_NGAYTRA > ?)
          AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan')
-             NOT IN ('TuChoi', 'DaHuy', 'Huy')`,
+             NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')`,
       [roomId, `${checkOut} 00:00:00`, `${checkIn} 00:00:00`],
     );
 
@@ -415,7 +415,7 @@ module.exports.roomPost = async (req, res) => {
          AND SDP_NGAYNHAN < ?
          AND SDP_NGAYTRA > ?
          AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan')
-             NOT IN ('TuChoi', 'DaHuy', 'Huy')`,
+             NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')`,
       [petId, `${checkOut} 00:00:00`, `${checkIn} 00:00:00`],
     );
 
@@ -475,13 +475,13 @@ module.exports.history = async (req, res) => {
            s.SDDV_ID AS id,
            d.DV_TEN AS itemName,
            p.TN_TEN AS petName,
-           DATE_FORMAT(s.SDDV_NGAYSUDUNG, '%Y-%m-%d %H:%i') AS dateText,
+           DATE_FORMAT(s.SDDV_NGAYSUDUNG, '%d/%m/%Y • %H:%i') AS dateText,
            NULL AS endDateText,
            s.SDDV_THANHTIEN AS amount,
            s.SDDV_TRANGTHAI_DAT AS bookingStatus,
            s.SDDV_PHUONGTHUCTT AS paymentMethod,
            s.SDDV_THANHTOAN AS paymentStatus,
-           s.SDDV_NGAYSUDUNG AS sortDate
+           s.SDDV_NGAYDAT AS createdAt
          FROM SU_DUNG_DICH_VU s
          JOIN THU_NUOI p ON p.TN_ID = s.TN_ID
          JOIN DICH_VU d ON d.DV_ID = s.DV_ID
@@ -494,19 +494,19 @@ module.exports.history = async (req, res) => {
            s.SDP_ID AS id,
            r.PHONG_TEN AS itemName,
            p.TN_TEN AS petName,
-           DATE_FORMAT(s.SDP_NGAYNHAN, '%Y-%m-%d') AS dateText,
-           DATE_FORMAT(s.SDP_NGAYTRA, '%Y-%m-%d') AS endDateText,
+           DATE_FORMAT(s.SDP_NGAYNHAN, '%d/%m/%Y') AS dateText,
+           DATE_FORMAT(s.SDP_NGAYTRA, '%d/%m/%Y') AS endDateText,
            s.SDP_TONGTIEN AS amount,
            s.SDP_TRANGTHAI_DAT AS bookingStatus,
            s.SDP_PHUONGTHUCTT AS paymentMethod,
            s.SDP_THANHTOAN AS paymentStatus,
-           s.SDP_NGAYNHAN AS sortDate
+           s.SDP_NGAYDAT AS createdAt
          FROM SU_DUNG_PHONG s
          JOIN THU_NUOI p ON p.TN_ID = s.TN_ID
          JOIN PHONG r ON r.PHONG_ID = s.PHONG_ID
          WHERE p.KH_ID = ?
        ) AS bookings
-       ORDER BY sortDate DESC`,
+       ORDER BY createdAt DESC, id DESC`,
       [customerId, customerId],
     );
 
@@ -599,6 +599,112 @@ module.exports.payService = (req, res) =>
 module.exports.payRoom = (req, res) =>
   checkout(req, res, ROOM_STATUS);
 
+async function cancelBooking(req, res, config) {
+  const id = positiveId(req.params.id);
+  if (!id) {
+    req.flash("error", "Mã giao dịch không hợp lệ.");
+    return res.redirect("/booking/history");
+  }
+
+  try {
+    const [existingRows] = await db.query(
+      `SELECT b.${config.paymentStatus} AS paymentStatus
+       FROM ${config.table} b
+       JOIN THU_NUOI p ON p.TN_ID = b.${config.petId}
+       WHERE b.${config.id} = ?
+         AND p.KH_ID = ?
+         AND COALESCE(b.${config.bookingStatus}, 'ChoXacNhan') IN ('ChoXacNhan', 'DaXacNhan')
+       LIMIT 1`,
+      [id, req.authUser.KH_ID],
+    );
+
+    if (!existingRows.length) {
+      req.flash(
+        "error",
+        "Không thể hủy giao dịch này (đã hoàn thành hoặc đã kết thúc).",
+      );
+      return res.redirect("/booking/history");
+    }
+
+    const [result] = await db.query(
+      `UPDATE ${config.table} b
+       JOIN THU_NUOI p ON p.TN_ID = b.${config.petId}
+       SET b.${config.bookingStatus} = 'DaHuy'
+       WHERE b.${config.id} = ?
+         AND p.KH_ID = ?
+         AND COALESCE(b.${config.bookingStatus}, 'ChoXacNhan') IN ('ChoXacNhan', 'DaXacNhan')`,
+      [id, req.authUser.KH_ID],
+    );
+
+    if (result.affectedRows > 0) {
+      const wasPaid = existingRows[0].paymentStatus === "DaThanhToan";
+      req.flash(
+        "success",
+        wasPaid
+          ? "Đã hủy giao dịch. Bạn có thể bấm Yêu cầu hoàn tiền bên dưới."
+          : "Đã hủy giao dịch thành công.",
+      );
+    } else {
+      req.flash("error", "Không thể hủy giao dịch này.");
+    }
+    return res.redirect("/booking/history");
+  } catch (error) {
+    console.error("Lỗi hủy giao dịch:", error.message);
+    req.flash("error", "Không thể hủy giao dịch. Vui lòng thử lại.");
+    return res.redirect("/booking/history");
+  }
+}
+
+async function requestRefund(req, res, config) {
+  const id = positiveId(req.params.id);
+  if (!id) {
+    req.flash("error", "Mã giao dịch không hợp lệ.");
+    return res.redirect("/booking/history");
+  }
+
+  try {
+    const [result] = await db.query(
+      `UPDATE ${config.table} b
+       JOIN THU_NUOI p ON p.TN_ID = b.${config.petId}
+       SET b.${config.paymentStatus} = 'ChoHoanTien'
+       WHERE b.${config.id} = ?
+         AND p.KH_ID = ?
+         AND b.${config.bookingStatus} = 'DaHuy'
+         AND b.${config.paymentStatus} = 'DaThanhToan'`,
+      [id, req.authUser.KH_ID],
+    );
+
+    if (result.affectedRows > 0) {
+      req.flash(
+        "success",
+        "Đã gửi yêu cầu hoàn tiền. Vui lòng chờ nhân viên xử lý.",
+      );
+    } else {
+      req.flash(
+        "error",
+        "Giao dịch chưa đủ điều kiện yêu cầu hoàn tiền.",
+      );
+    }
+    return res.redirect("/booking/history");
+  } catch (error) {
+    console.error("Lỗi yêu cầu hoàn tiền:", error.message);
+    req.flash("error", "Không thể gửi yêu cầu hoàn tiền. Vui lòng thử lại.");
+    return res.redirect("/booking/history");
+  }
+}
+
+module.exports.cancelService = (req, res) =>
+  cancelBooking(req, res, SERVICE_STATUS);
+
+module.exports.cancelRoom = (req, res) =>
+  cancelBooking(req, res, ROOM_STATUS);
+
+module.exports.refundService = (req, res) =>
+  requestRefund(req, res, SERVICE_STATUS);
+
+module.exports.refundRoom = (req, res) =>
+  requestRefund(req, res, ROOM_STATUS);
+
 module.exports.paymentResult = (req, res) => {
   const result = ["success", "error", "cancel"].includes(req.query.result)
     ? req.query.result
@@ -634,7 +740,21 @@ async function markPaidByInvoice(config, invoice, amount) {
     [invoice],
   );
 
-  if (!rows.length) return;
+  if (!rows.length) {
+    const [cancelledRows] = await db.query(
+      `SELECT ${config.id} AS id
+       FROM ${config.table}
+       WHERE ${config.invoice} = ? AND ${config.bookingStatus} = 'DaHuy'
+       LIMIT 1`,
+      [invoice],
+    );
+    if (cancelledRows.length) {
+      console.warn(
+        `SePay IPN: nhận tiền cho đơn đã hủy ${invoice} — cần kiểm tra hoàn tiền cho khách.`,
+      );
+    }
+    return;
+  }
 
   const expectedCents = Math.round(Number(rows[0].amount) * 100);
   const receivedCents = Math.round(Number(amount) * 100);

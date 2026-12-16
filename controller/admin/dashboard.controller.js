@@ -12,7 +12,7 @@ function calcRevenueChange(current, prev) {
   if (prev === 0 && current > 0) {
     return {
       trend: "up",
-      text: "+100% so với tháng trước (tháng trước 0đ)",
+      text: "+100% so với tháng trước",
     };
   }
   const percent = Math.round(((current - prev) / prev) * 1000) / 10;
@@ -25,11 +25,11 @@ function calcRevenueChange(current, prev) {
 function calcUsageDiff(currentCount, prevCount) {
   const diff = currentCount - prevCount;
   if (diff > 0) {
-    const detail =
+    const diffText =
       prevCount === 0
-        ? "Mới"
-        : `+${Math.round((diff / prevCount) * 100)}%`;
-    return { diff, trend: "up", diffText: `+${diff} lượt (${detail})` };
+        ? `+${diff} lượt`
+        : `+${diff} lượt (+${Math.round((diff / prevCount) * 100)}%)`;
+    return { diff, trend: "up", diffText };
   }
   if (diff < 0) {
     const pct = Math.round((diff / prevCount) * 100);
@@ -40,13 +40,18 @@ function calcUsageDiff(currentCount, prevCount) {
 
 const START_YEAR = 2024;
 
-function buildYearList(currentYear) {
+function buildYearList(currentYear, extraYears = []) {
   const minYear = Math.min(START_YEAR, currentYear);
-  const years = [];
+  const yearSet = new Set();
   for (let y = currentYear; y >= minYear; y--) {
-    years.push(y);
+    yearSet.add(y);
   }
-  return years;
+  for (const extra of extraYears) {
+    if (Number.isInteger(extra) && extra > currentYear) {
+      yearSet.add(extra);
+    }
+  }
+  return Array.from(yearSet).sort((a, b) => b - a);
 }
 
 function monthRange(year, month) {
@@ -61,7 +66,6 @@ module.exports.dashboard = async (req, res) => {
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
-  const minYear = Math.min(START_YEAR, currentYear);
 
   const parsedMonth = Number(req.query.month);
   const month =
@@ -70,25 +74,50 @@ module.exports.dashboard = async (req, res) => {
       : currentMonth;
 
   const parsedYear = Number(req.query.year);
-  const year =
-    Number.isInteger(parsedYear) &&
-    parsedYear >= minYear &&
-    parsedYear <= currentYear
-      ? parsedYear
-      : currentYear;
-
   const sort = req.query.sort === "asc" ? "asc" : "desc";
-  const prevMonth = month === 1 ? 12 : month - 1;
-  const prevYear = month === 1 ? year - 1 : year;
-  const prevLabel = `${prevMonth}/${prevYear}`;
-  const years = buildYearList(currentYear);
-
-  const yearStart = `${year}-01-01 00:00:00`;
-  const yearEnd = `${year + 1}-01-01 00:00:00`;
-  const [currStart, currEnd] = monthRange(year, month);
-  const [prevStart, prevEnd] = monthRange(prevYear, prevMonth);
+  let years = buildYearList(currentYear);
+  let year = currentYear;
+  const fallbackPrevMonth = month === 1 ? 12 : month - 1;
+  const fallbackPrevYear = month === 1 ? year - 1 : year;
+  let prevLabel = `${fallbackPrevMonth}/${fallbackPrevYear}`;
 
   try {
+    const [futureYearRows] = await db.query(
+      `SELECT DISTINCT y AS year
+       FROM (
+         SELECT YEAR(SDDV_NGAYSUDUNG) AS y
+         FROM SU_DUNG_DICH_VU
+         WHERE YEAR(SDDV_NGAYSUDUNG) > ?
+           AND COALESCE(SDDV_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+         UNION
+         SELECT YEAR(SDP_NGAYNHAN) AS y
+         FROM SU_DUNG_PHONG
+         WHERE YEAR(SDP_NGAYNHAN) > ?
+           AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+         UNION
+         SELECT YEAR(HD_NGAYLAP) AS y
+         FROM HOA_DON
+         WHERE YEAR(HD_NGAYLAP) > ?
+       ) AS future_years
+       ORDER BY y DESC`,
+      [currentYear, currentYear, currentYear],
+    );
+
+    years = buildYearList(
+      currentYear,
+      futureYearRows.map((row) => Number(row.year)),
+    );
+    year = years.includes(parsedYear) ? parsedYear : currentYear;
+
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+    prevLabel = `${prevMonth}/${prevYear}`;
+
+    const yearStart = `${year}-01-01 00:00:00`;
+    const yearEnd = `${year + 1}-01-01 00:00:00`;
+    const [currStart, currEnd] = monthRange(year, month);
+    const [prevStart, prevEnd] = monthRange(prevYear, prevMonth);
+
     const [
       [yearlyRevenueRows],
       [prevRevenueRows],
@@ -98,21 +127,27 @@ module.exports.dashboard = async (req, res) => {
       db.query(
         `SELECT month, SUM(serviceRev) AS serviceRevenue, SUM(roomRev) AS roomRevenue
          FROM (
-           SELECT MONTH(SDDV_NGAYSUDUNG) AS month,
-                  COALESCE(SDDV_THANHTIEN, 0) AS serviceRev,
+           SELECT MONTH(COALESCE(h.HD_NGAYLAP, s.SDDV_NGAYDAT, s.SDDV_NGAYSUDUNG)) AS month,
+                  COALESCE(s.SDDV_THANHTIEN, 0) AS serviceRev,
                   0 AS roomRev
-           FROM SU_DUNG_DICH_VU
-           WHERE SDDV_NGAYSUDUNG >= ? AND SDDV_NGAYSUDUNG < ?
-             AND SDDV_THANHTOAN = 'DaThanhToan'
-             AND COALESCE(SDDV_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+           FROM SU_DUNG_DICH_VU s
+           LEFT JOIN HOA_DON h
+             ON h.HD_LOAI = 'service' AND h.HD_MA_LICH = s.SDDV_ID
+           WHERE COALESCE(h.HD_NGAYLAP, s.SDDV_NGAYDAT, s.SDDV_NGAYSUDUNG) >= ?
+             AND COALESCE(h.HD_NGAYLAP, s.SDDV_NGAYDAT, s.SDDV_NGAYSUDUNG) < ?
+             AND s.SDDV_THANHTOAN = 'DaThanhToan'
+             AND COALESCE(s.SDDV_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
            UNION ALL
-           SELECT MONTH(SDP_NGAYNHAN) AS month,
+           SELECT MONTH(COALESCE(h.HD_NGAYLAP, s.SDP_NGAYDAT, s.SDP_NGAYNHAN)) AS month,
                   0 AS serviceRev,
-                  COALESCE(SDP_TONGTIEN, 0) AS roomRev
-           FROM SU_DUNG_PHONG
-           WHERE SDP_NGAYNHAN >= ? AND SDP_NGAYNHAN < ?
-             AND SDP_THANHTOAN = 'DaThanhToan'
-             AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+                  COALESCE(s.SDP_TONGTIEN, 0) AS roomRev
+           FROM SU_DUNG_PHONG s
+           LEFT JOIN HOA_DON h
+             ON h.HD_LOAI = 'room' AND h.HD_MA_LICH = s.SDP_ID
+           WHERE COALESCE(h.HD_NGAYLAP, s.SDP_NGAYDAT, s.SDP_NGAYNHAN) >= ?
+             AND COALESCE(h.HD_NGAYLAP, s.SDP_NGAYDAT, s.SDP_NGAYNHAN) < ?
+             AND s.SDP_THANHTOAN = 'DaThanhToan'
+             AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
          ) AS monthly
          GROUP BY month`,
         [yearStart, yearEnd, yearStart, yearEnd],
@@ -120,17 +155,23 @@ module.exports.dashboard = async (req, res) => {
       db.query(
         `SELECT COALESCE(SUM(rev), 0) AS total
          FROM (
-           SELECT SDDV_THANHTIEN AS rev
-           FROM SU_DUNG_DICH_VU
-           WHERE SDDV_NGAYSUDUNG >= ? AND SDDV_NGAYSUDUNG < ?
-             AND SDDV_THANHTOAN = 'DaThanhToan'
-             AND COALESCE(SDDV_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+           SELECT s.SDDV_THANHTIEN AS rev
+           FROM SU_DUNG_DICH_VU s
+           LEFT JOIN HOA_DON h
+             ON h.HD_LOAI = 'service' AND h.HD_MA_LICH = s.SDDV_ID
+           WHERE COALESCE(h.HD_NGAYLAP, s.SDDV_NGAYDAT, s.SDDV_NGAYSUDUNG) >= ?
+             AND COALESCE(h.HD_NGAYLAP, s.SDDV_NGAYDAT, s.SDDV_NGAYSUDUNG) < ?
+             AND s.SDDV_THANHTOAN = 'DaThanhToan'
+             AND COALESCE(s.SDDV_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
            UNION ALL
-           SELECT SDP_TONGTIEN AS rev
-           FROM SU_DUNG_PHONG
-           WHERE SDP_NGAYNHAN >= ? AND SDP_NGAYNHAN < ?
-             AND SDP_THANHTOAN = 'DaThanhToan'
-             AND COALESCE(SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+           SELECT s.SDP_TONGTIEN AS rev
+           FROM SU_DUNG_PHONG s
+           LEFT JOIN HOA_DON h
+             ON h.HD_LOAI = 'room' AND h.HD_MA_LICH = s.SDP_ID
+           WHERE COALESCE(h.HD_NGAYLAP, s.SDP_NGAYDAT, s.SDP_NGAYNHAN) >= ?
+             AND COALESCE(h.HD_NGAYLAP, s.SDP_NGAYDAT, s.SDP_NGAYNHAN) < ?
+             AND s.SDP_THANHTOAN = 'DaThanhToan'
+             AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
          ) AS prev_rev`,
         [prevStart, prevEnd, prevStart, prevEnd],
       ),
@@ -140,20 +181,20 @@ module.exports.dashboard = async (req, res) => {
            d.DV_TEN AS name,
            COALESCE(SUM(CASE
              WHEN s.SDDV_NGAYSUDUNG >= ? AND s.SDDV_NGAYSUDUNG < ?
-               AND COALESCE(s.SDDV_TRANGTHAI_DAT, 'DaXacNhan') = 'DaXacNhan'
+               AND COALESCE(s.SDDV_TRANGTHAI_DAT, 'DaXacNhan') IN ('DaXacNhan', 'DaHoanThanh')
              THEN 1 ELSE 0
            END), 0) AS currentCount,
            COALESCE(SUM(CASE
              WHEN s.SDDV_NGAYSUDUNG >= ? AND s.SDDV_NGAYSUDUNG < ?
-               AND COALESCE(s.SDDV_TRANGTHAI_DAT, 'DaXacNhan') = 'DaXacNhan'
+               AND COALESCE(s.SDDV_TRANGTHAI_DAT, 'DaXacNhan') IN ('DaXacNhan', 'DaHoanThanh')
              THEN 1 ELSE 0
            END), 0) AS prevCount
          FROM DICH_VU d
          LEFT JOIN SU_DUNG_DICH_VU s
            ON s.DV_ID = d.DV_ID
            AND s.SDDV_NGAYSUDUNG >= ? AND s.SDDV_NGAYSUDUNG < ?
-         WHERE d.DV_TRANGTHAI = 'active'
-         GROUP BY d.DV_ID, d.DV_TEN`,
+         GROUP BY d.DV_ID, d.DV_TEN, d.DV_TRANGTHAI
+         HAVING d.DV_TRANGTHAI = 'active' OR currentCount > 0 OR prevCount > 0`,
         [currStart, currEnd, prevStart, prevEnd, prevStart, currEnd],
       ),
       db.query(
@@ -162,20 +203,20 @@ module.exports.dashboard = async (req, res) => {
            p.PHONG_TEN AS name,
            COALESCE(SUM(CASE
              WHEN s.SDP_NGAYNHAN >= ? AND s.SDP_NGAYNHAN < ?
-               AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') = 'DaXacNhan'
+               AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') IN ('DaXacNhan', 'DaHoanThanh')
              THEN 1 ELSE 0
            END), 0) AS currentCount,
            COALESCE(SUM(CASE
              WHEN s.SDP_NGAYNHAN >= ? AND s.SDP_NGAYNHAN < ?
-               AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') = 'DaXacNhan'
+               AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') IN ('DaXacNhan', 'DaHoanThanh')
              THEN 1 ELSE 0
            END), 0) AS prevCount
          FROM PHONG p
          LEFT JOIN SU_DUNG_PHONG s
            ON s.PHONG_ID = p.PHONG_ID
            AND s.SDP_NGAYNHAN >= ? AND s.SDP_NGAYNHAN < ?
-         WHERE p.PHONG_TRANGTHAI = 'active'
-         GROUP BY p.PHONG_ID, p.PHONG_TEN`,
+         GROUP BY p.PHONG_ID, p.PHONG_TEN, p.PHONG_TRANGTHAI
+         HAVING p.PHONG_TRANGTHAI = 'active' OR currentCount > 0 OR prevCount > 0`,
         [currStart, currEnd, prevStart, prevEnd, prevStart, currEnd],
       ),
     ]);

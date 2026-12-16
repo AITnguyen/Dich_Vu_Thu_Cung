@@ -24,6 +24,7 @@ module.exports.initTables = async () => {
     await HOA_DON.HOA_DON();
     console.log("initTables success");
   } catch (error) {
-    console.error("error", error.message);
+    console.error("Lỗi khởi tạo bảng MySQL:", error.message);
+    throw error;
   }
 };

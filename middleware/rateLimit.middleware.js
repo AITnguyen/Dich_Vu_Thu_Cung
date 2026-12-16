@@ -25,3 +25,12 @@ module.exports.otpLimiter = buildLimiter(
   5,
   "Bạn đã yêu cầu hoặc nhập mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.",
 );
+
+module.exports.ipnLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) =>
+    res.status(429).json({ error: "Quá nhiều yêu cầu IPN." }),
+});

@@ -1,0 +1,67 @@
+section#invoice-sheet(class="bg-white border border-n-200 rounded-2xl shadow-sm p-8 max-w-[720px] mx-auto text-n-800")
+  //- Đầu hóa đơn căn giữa: PetCare -> Hóa đơn thanh toán -> Mã hóa đơn -> Ngày lập -> Địa chỉ
+  div(class="text-center border-b border-n-200 pb-6 mb-6")
+    p(class="font-lobster text-4xl text-p-700") PetCare
+    h1(class="text-xl font-bold uppercase tracking-wide text-p-700 mt-3") Hóa đơn thanh toán
+    if booking.invoiceId
+      p(class="text-sm font-semibold text-n-800 mt-1.5") Mã hóa đơn: #HD-#{booking.invoiceId}
+      p(class="text-xs text-n-500 mt-0.5") Ngày lập: #{booking.invoiceDate}
+    else
+      p(class="text-xs text-n-500 mt-1.5") Chưa lập hóa đơn
+    p(class="text-xs text-n-500 mt-1") Địa chỉ: Quận Ninh Kiều, TP. Cần Thơ
+
+  //- Thông tin khách hàng và đơn hàng
+  div(class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mb-6 pb-6 border-b border-n-100")
+    div(class="flex flex-col gap-1.5")
+      p
+        span(class="text-n-500") Khách hàng: 
+        strong= booking.customerName || "—"
+      p
+        span(class="text-n-500") Số điện thoại: 
+        strong= booking.customerPhone || "—"
+      p
+        span(class="text-n-500") Thú cưng: 
+        strong= booking.petDisplay || booking.petName || "—"
+    div(class="flex flex-col gap-1.5")
+      p
+        span(class="text-n-500") Loại: 
+        strong= detailView.typeLabel
+      p
+        span(class="text-n-500") Nhân viên phụ trách: 
+        strong= detailView.handlerName || "Chưa phân công"
+
+  //- Bảng chi tiết hạng mục
+  div(class="overflow-x-auto mb-6")
+    table(class="w-full text-left text-sm border-collapse")
+      thead(class="bg-p-50 border-y border-n-200 text-xs uppercase text-n-800")
+        tr
+          th(class="py-3 px-3 whitespace-nowrap") Mã GD
+          th(class="py-3 px-3")= detailView.typeLabel
+          th(class="py-3 px-3 whitespace-nowrap") Thời gian
+          th(class="py-3 px-3 text-right whitespace-nowrap") Đơn giá
+          th(class="py-3 px-3 text-right whitespace-nowrap") Thành tiền
+      tbody
+        tr(class="border-b border-n-100")
+          td(class="py-3.5 px-3 font-medium whitespace-nowrap")= detailView.orderCode
+          td(class="py-3.5 px-3 font-semibold")= booking.itemName || "—"
+          td(class="py-3.5 px-3 text-n-500 whitespace-nowrap")= booking.timeDisplay
+          td(class="py-3.5 px-3 text-right whitespace-nowrap")= booking.unitPriceText
+          td(class="py-3.5 px-3 text-right font-semibold whitespace-nowrap")= booking.amountText
+
+  //- Tóm tắt thanh toán
+  div(class="flex flex-col gap-2 text-sm")
+    div(class="flex justify-between")
+      span(class="text-n-500") Phương thức thanh toán:
+      strong(class=detailView.paymentMethodClass)= detailView.paymentMethodDisplay
+    div(class="flex justify-between")
+      span(class="text-n-500")= detailView.paymentStatusLabel
+      strong(class=detailView.paymentColorClass)= detailView.paymentStatusText
+    if booking.paymentCode
+      div(class="flex justify-between")
+        span(class="text-n-500") Mã thanh toán:
+        strong= booking.paymentCode
+    div(class="flex justify-between items-center pt-2 border-t border-n-100 text-base")
+      span(class="font-bold text-n-800")= detailView.totalLabel
+      span(class=`text-xl font-bold ${detailView.totalAmountClass}`)= booking.amountText
+
+  p(class="border-t border-n-200 pt-5 mt-5 text-center text-xs text-n-500") Cảm ơn quý khách đã tin tưởng và sử dụng dịch vụ tại PetCare!

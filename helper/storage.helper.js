@@ -1,4 +1,4 @@
-// Cấu hình Multer lưu file ảnh tạm có kiểm tra định dạng và dung lượng
+// Cấu hình Multer lưu ảnh trong bộ nhớ RAM có kiểm tra định dạng và dung lượng
 const multer = require("multer");
 
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -10,15 +10,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 function buildStorage() {
-  return multer.diskStorage({
-    destination: function (req, file, cb) {
-      cb(null, "./public/uploads/");
-    },
-    filename: function (req, file, cb) {
-      const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-      cb(null, uniqueSuffix + "-" + file.originalname);
-    },
-  });
+  return multer.memoryStorage();
 }
 
 function imageFileFilter(req, file, cb) {

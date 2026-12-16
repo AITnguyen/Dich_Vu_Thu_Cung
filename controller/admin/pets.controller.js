@@ -113,11 +113,11 @@ module.exports.detail = async (req, res) => {
            s.SDDV_ID AS id,
            p.TN_TEN AS petName,
            d.DV_TEN AS itemName,
-           DATE_FORMAT(s.SDDV_NGAYSUDUNG, '%d/%m/%Y %H:%i') AS dateText,
+           DATE_FORMAT(s.SDDV_NGAYSUDUNG, '%d/%m/%Y • %H:%i') AS dateText,
            s.SDDV_THANHTIEN AS amount,
            s.SDDV_TRANGTHAI_DAT AS bookingStatus,
            s.SDDV_THANHTOAN AS paymentStatus,
-           s.SDDV_NGAYSUDUNG AS sortDate
+           s.SDDV_NGAYDAT AS createdAt
          FROM SU_DUNG_DICH_VU s
          JOIN THU_NUOI p ON p.TN_ID = s.TN_ID
          JOIN DICH_VU d ON d.DV_ID = s.DV_ID
@@ -134,13 +134,13 @@ module.exports.detail = async (req, res) => {
            s.SDP_TONGTIEN AS amount,
            s.SDP_TRANGTHAI_DAT AS bookingStatus,
            s.SDP_THANHTOAN AS paymentStatus,
-           s.SDP_NGAYNHAN AS sortDate
+           s.SDP_NGAYDAT AS createdAt
          FROM SU_DUNG_PHONG s
          JOIN THU_NUOI p ON p.TN_ID = s.TN_ID
          JOIN PHONG r ON r.PHONG_ID = s.PHONG_ID
          WHERE p.KH_ID = ?
        ) AS history
-       ORDER BY sortDate DESC`,
+       ORDER BY createdAt DESC, id DESC`,
       [id, id],
     );
 

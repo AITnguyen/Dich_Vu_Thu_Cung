@@ -5,46 +5,108 @@ block main
   +errorAlert(3000)
   +successAlert(3000)
 
-  main(class="container mx-auto px-4 py-10")
+  main(class="mx-auto w-full max-w-7xl px-4 py-10")
     h1(class="mb-6 text-3xl font-bold text-[#4A3525]") Lịch sử giao dịch
 
     if bookings.length
       div(class="overflow-x-auto rounded-2xl bg-white shadow")
-        table(class="w-full min-w-[850px] text-left")
+        table(class="w-full border-collapse text-left text-sm")
           thead(class="border-b bg-gray-50")
             tr
-              th(class="p-4") Loại
-              th(class="p-4") Dịch vụ / Phòng
-              th(class="p-4") Thú cưng
-              th(class="p-4") Ngày
-              th(class="p-4") Tổng tiền
-              th(class="p-4") Trạng thái
-              th(class="p-4") Thanh toán
-          tbody
+              th(class="px-2.5 py-3 whitespace-nowrap") Mã GD
+              th(class="px-2.5 py-3 whitespace-nowrap") Loại
+              th(class="px-2.5 py-3 whitespace-nowrap") Dịch vụ / Phòng
+              th(class="px-2.5 py-3 whitespace-nowrap") Thú cưng
+              th(class="px-2.5 py-3 whitespace-nowrap") Ngày
+              th(class="px-2.5 py-3 whitespace-nowrap") Tổng tiền
+              th(class="px-2.5 py-3 whitespace-nowrap") Trạng thái
+              th(class="px-2.5 py-3 whitespace-nowrap") Thanh toán
+              th(class="px-2.5 py-3 whitespace-nowrap") Thao tác
+          tbody(class="font-normal")
             each booking in bookings
+              - const status = booking.bookingStatus || "ChoXacNhan"
+              - const canCancel = status === "ChoXacNhan" || status === "DaXacNhan"
+              - const canRefund = status === "DaHuy" && booking.paymentStatus === "DaThanhToan"
               tr(class="border-b")
-                td(class="p-4")= booking.kind === "service" ? "Dịch vụ" : "Lưu trú"
-                td(class="p-4")= booking.itemName
-                td(class="p-4")= booking.petName
-                td(class="p-4")
-                  | #{booking.dateText}
-                  if booking.endDateText
-                    |  đến #{booking.endDateText}
-                td(class="p-4")= booking.amountText
-                td(class="p-4")= booking.bookingStatus || "ChoXacNhan"
-                td(class="p-4")
-                  if booking.paymentStatus === "DaThanhToan"
-                    span(class="font-semibold text-green-700") Đã thanh toán
-                  else if booking.bookingStatus === "DaXacNhan" && booking.paymentMethod === "SePay"
+                td(class="px-2.5 py-3 whitespace-nowrap")= `${booking.kind === "service" ? "#DV-" : "#PH-"}${booking.id}`
+                td(class="px-2.5 py-3 whitespace-nowrap")= booking.kind === "service" ? "Dịch vụ" : "Lưu trú"
+                td(class="px-2.5 py-3")= booking.itemName
+                td(class="px-2.5 py-3")= booking.petName
+                td(class="px-2.5 py-3 whitespace-nowrap")= booking.endDateText ? `${booking.dateText} - ${booking.endDateText}` : booking.dateText
+                td(class="px-2.5 py-3 whitespace-nowrap font-medium")= booking.amountText
+                td(class="px-2.5 py-3")
+                  if status === "ChoXacNhan"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-yellow-100 px-2.5 py-1 font-normal text-yellow-800") Chờ xác nhận
+                  else if status === "DaXacNhan"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-green-100 px-2.5 py-1 font-normal text-green-800") Đã xác nhận
+                  else if status === "DaHoanThanh"
+                    span(style="background-color: #d1e7dd; color: #0f5132;" class="inline-flex items-center whitespace-nowrap rounded px-2.5 py-1 font-normal") Đã hoàn thành
+                  else if status === "TuChoi"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-red-100 px-2.5 py-1 font-normal text-red-800") Đã từ chối
+                  else if status === "DaHuy"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-gray-100 px-2.5 py-1 font-normal text-gray-700") Đã hủy
+                  else
+                    span(class="inline-flex items-center whitespace-nowrap font-normal")= status
+                td(class="px-2.5 py-3 whitespace-nowrap")
+                  if status === "DaHoanThanh"
+                    span(class="text-gray-400") —
+                  else if booking.paymentStatus === "DaThanhToan"
+                    span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-green-700")
+                      span(class="inline-block h-1.5 w-1.5 rounded-full bg-green-600")
+                      | Đã thanh toán
+                  else if booking.paymentStatus === "ChoHoanTien"
+                    span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-amber-700")
+                      span(class="inline-block h-1.5 w-1.5 rounded-full bg-amber-600")
+                      | Chờ hoàn tiền
+                  else if booking.paymentStatus === "DaHoanTien"
+                    span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-green-700")
+                      span(class="inline-block h-1.5 w-1.5 rounded-full bg-green-600")
+                      | Đã hoàn tiền
+                  else if status === "DaHuy" || status === "TuChoi"
+                    span(class="text-gray-400") —
+                  else if status === "DaXacNhan" && booking.paymentMethod === "SePay"
                     a(
                       href=booking.kind === "service"
                         ? `/booking/pay/services/${booking.id}`
                         : `/booking/pay/rooms/${booking.id}`
-                      class="rounded-lg bg-[#4A3525] px-3 py-2 text-white no-underline"
+                      class="inline-flex items-center whitespace-nowrap rounded-lg bg-[#4A3525] px-2.5 py-1.5 text-xs font-medium text-white no-underline"
                     ) Thanh toán online
                   else if booking.paymentMethod === "TienMat"
-                    span Thanh toán trực tiếp sau khi được duyệt
+                    span(class="whitespace-nowrap font-normal text-gray-600") Thanh toán trực tiếp
                   else
-                    span Chờ admin xác nhận
+                    span(class="whitespace-nowrap font-normal text-gray-600") Chờ admin xác nhận
+                td(class="px-2.5 py-3 whitespace-nowrap")
+                  if canCancel
+                    form(
+                      action=booking.kind === "service"
+                        ? `/booking/cancel/services/${booking.id}`
+                        : `/booking/cancel/rooms/${booking.id}`
+                      method="POST"
+                    )
+                      button(
+                        type="button"
+                        button-confirm
+                        data-confirm-title="Hủy giao dịch?"
+                        data-confirm-text=booking.paymentStatus === "DaThanhToan"
+                          ? "Giao dịch đã thanh toán. Sau khi hủy bạn có thể bấm Yêu cầu hoàn tiền."
+                          : "Bạn có chắc chắn muốn hủy giao dịch này không?"
+                        class="whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer"
+                      ) Hủy giao dịch
+                  else if canRefund
+                    form(
+                      action=booking.kind === "service"
+                        ? `/booking/refund/services/${booking.id}`
+                        : `/booking/refund/rooms/${booking.id}`
+                      method="POST"
+                    )
+                      button(
+                        type="button"
+                        button-confirm
+                        data-confirm-title="Yêu cầu hoàn tiền?"
+                        data-confirm-text="Gửi yêu cầu hoàn tiền cho giao dịch đã hủy này?"
+                        class="whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 cursor-pointer"
+                      ) Yêu cầu hoàn tiền
+                  else
+                    span(class="text-gray-400") —
     else
       p(class="rounded-xl bg-white p-6 text-gray-600") Bạn chưa có giao dịch nào.

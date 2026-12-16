@@ -6,7 +6,7 @@ const ACTIVE_OCCUPANCY_SUBQUERY = `
   FROM SU_DUNG_PHONG s
   WHERE s.PHONG_ID = p.PHONG_ID
     AND (s.SDP_NGAYTRA IS NULL OR s.SDP_NGAYTRA > NOW())
-    AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'Huy')
+    AND COALESCE(s.SDP_TRANGTHAI_DAT, 'DaXacNhan') NOT IN ('TuChoi', 'DaHuy', 'DaHoanThanh', 'Huy')
 `;
 
 module.exports.index = async (req, res) => {

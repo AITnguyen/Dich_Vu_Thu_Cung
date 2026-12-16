@@ -1,87 +1,162 @@
 extends ../../layout/default.pug
+include ../../mixins/alert.pug
 include ../../mixins/pagination.pug
 
 block main
-  h1(class="mb-6 text-2xl font-bold text-p-900") Quản lý lịch đặt
+  h1(class="mb-6 text-2xl font-bold text-n-800") Quản lý lịch sử giao dịch
+
+  if successMessage
+    +flash-toast(successMessage, "success", 3000)
 
   if errorMessage
-    div(class="mb-4 rounded-lg border border-red-300 bg-red-50 p-4 text-red-800")= errorMessage
-  if successMessage
-    div(class="mb-4 rounded-lg border border-green-300 bg-green-50 p-4 text-green-800")= successMessage
+    +flash-toast(errorMessage, "error", 3000)
 
-  div(class="overflow-x-auto rounded-xl border bg-white shadow")
-    table(class="w-full min-w-[1100px] text-left")
-      thead(class="border-b bg-gray-50")
-        tr
-          th(class="p-3") Mã
-          th(class="p-3") Loại
-          th(class="p-3") Khách hàng
-          th(class="p-3") Thú cưng
-          th(class="p-3") Dịch vụ / Phòng
-          th(class="p-3") Ngày
-          th(class="p-3") Tiền
-          th(class="p-3") Trạng thái
-          th(class="p-3") Thanh toán
-          th(class="p-3") Thao tác
-      tbody
+  form(action="/admin/bookings" method="GET" class="flex flex-wrap justify-between items-center mb-6 gap-4")
+    select(name="type" onchange="this.form.submit()" class="border border-n-200 rounded-xl px-3 py-2 text-sm bg-white cursor-pointer font-medium focus:outline-none")
+      option(value="" selected=!currentType) Tất cả
+      option(value="services" selected=currentType === "services") Dịch vụ
+      option(value="rooms" selected=currentType === "rooms") Phòng lưu trú
+
+    div(class="flex items-center gap-2")
+      input(
+        type="text"
+        name="search"
+        value=search || ""
+        placeholder="Tìm mã GD, khách hàng, SĐT, thú cưng, dịch vụ..."
+        class="w-64 sm:w-80 px-4 py-2 border border-n-200 rounded-xl bg-white text-sm"
+      )
+      button(type="submit" class="btn-2 py-2 px-4 text-sm cursor-pointer border-0 whitespace-nowrap") Tìm kiếm
+
+  div(class="bg-white rounded-xl shadow-sm border border-n-200 overflow-x-auto")
+    table(class="w-full border-collapse bg-white text-left text-sm")
+      thead
+        tr(class="border-b border-n-200 bg-p-50")
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Mã GD
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Loại
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Khách hàng
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Thú cưng
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Dịch vụ / Phòng
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Ngày
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Tiền
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Trạng thái
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Thanh toán
+          th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Thao tác
+      tbody(class="font-normal text-p-700")
         if bookings && bookings.length > 0
           each booking in bookings
-            tr(class="border-b")
-              td(class="p-3")= booking.id
-              td(class="p-3")= booking.type === "services" ? "Dịch vụ" : "Lưu trú"
-              td(class="p-3")= booking.customerName
-              td(class="p-3")= booking.petName
-              td(class="p-3")= booking.itemName
-              td(class="p-3")
-                | #{booking.startAt || "—"}
-                if booking.endAt
-                  |  đến #{booking.endAt}
-              td(class="p-3")= booking.amountText
+            tr(class="border-b border-n-100 transition-colors duration-200 hover:bg-p-50")
+              td(class="px-2.5 py-3.5 whitespace-nowrap")= `${booking.type === "services" ? "#DV-" : "#PH-"}${booking.id}`
+              td(class="px-2.5 py-3.5 whitespace-nowrap")= booking.type === "services" ? "Dịch vụ" : "Lưu trú"
+              td(class="px-2.5 py-3.5")= booking.customerName
+              td(class="px-2.5 py-3.5")= booking.petName
+              td(class="px-2.5 py-3.5")= booking.itemName
+              td(class="px-2.5 py-3.5 whitespace-nowrap")= booking.endAt ? `${booking.startAt || "—"} - ${booking.endAt}` : (booking.startAt || "—")
+              td(class="px-2.5 py-3.5 whitespace-nowrap font-medium")= booking.amountText
 
-              td(class="p-3")
+              td(class="px-2.5 py-3.5")
                 if booking.bookingStatus === "ChoXacNhan"
-                  span(class="rounded bg-yellow-100 px-2 py-1 text-yellow-800") Chờ xác nhận
+                  span(class="inline-flex items-center whitespace-nowrap rounded bg-yellow-100 px-2.5 py-1 font-normal text-yellow-800") Chờ xác nhận
                 else if booking.bookingStatus === "DaXacNhan"
-                  span(class="rounded bg-green-100 px-2 py-1 text-green-800") Đã xác nhận
+                  span(class="inline-flex items-center whitespace-nowrap rounded bg-green-100 px-2.5 py-1 font-normal text-green-800") Đã xác nhận
+                else if booking.bookingStatus === "DaHoanThanh"
+                  span(style="background-color: #d1e7dd; color: #0f5132;" class="inline-flex items-center whitespace-nowrap rounded px-2.5 py-1 font-normal") Đã hoàn thành
                 else if booking.bookingStatus === "TuChoi"
-                  span(class="rounded bg-red-100 px-2 py-1 text-red-800") Đã từ chối
+                  span(class="inline-flex items-center whitespace-nowrap rounded bg-red-100 px-2.5 py-1 font-normal text-red-800") Đã từ chối
+                else if booking.bookingStatus === "DaHuy"
+                  span(class="inline-flex items-center whitespace-nowrap rounded bg-gray-100 px-2.5 py-1 font-normal text-gray-700") Đã hủy
                 else
-                  span= booking.bookingStatus || "—"
+                  span(class="inline-flex items-center whitespace-nowrap font-normal")= booking.bookingStatus || "—"
 
-              td(class="p-3")
-                if booking.paymentStatus === "DaThanhToan"
-                  span(class="text-green-700") Đã thanh toán
+              td(class="px-2.5 py-3.5 whitespace-nowrap")
+                if booking.bookingStatus === "DaHoanThanh"
+                  span(class="text-gray-400") —
+                else if booking.paymentStatus === "DaThanhToan"
+                  span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-green-700")
+                    span(class="inline-block h-1.5 w-1.5 rounded-full bg-green-600")
+                    | Đã thanh toán
+                else if booking.paymentStatus === "ChoHoanTien"
+                  span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-amber-700")
+                    span(class="inline-block h-1.5 w-1.5 rounded-full bg-amber-600")
+                    | Chờ hoàn tiền
+                else if booking.paymentStatus === "DaHoanTien"
+                  span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-green-700")
+                    span(class="inline-block h-1.5 w-1.5 rounded-full bg-green-600")
+                    | Đã hoàn tiền
+                else if booking.bookingStatus === "DaHuy" || booking.bookingStatus === "TuChoi"
+                  span(class="text-gray-400") —
                 else
-                  span(class="text-yellow-700") Chưa thanh toán
+                  span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-yellow-700")
+                    span(class="inline-block h-1.5 w-1.5 rounded-full bg-yellow-600")
+                    | Chưa thanh toán
 
-              td(class="p-3")
-                div(class="flex flex-wrap items-center gap-2")
-                  a(
-                    href=`/admin/bookings/detail/${booking.type}/${booking.id}`
-                    class="rounded bg-p-100 px-3 py-2 font-semibold text-p-700 hover:bg-p-200 no-underline"
-                  ) Chi tiết
+              td(class="px-2.5 py-3.5")
+                div(class="flex flex-col items-start gap-2")
+                  div(class="flex items-center gap-2")
+                    a(
+                      href=`/admin/bookings/detail/${booking.type}/${booking.id}`
+                      class="inline-flex items-center whitespace-nowrap rounded-lg bg-p-100 px-2.5 py-1.5 text-xs font-medium text-p-700 hover:bg-p-200 no-underline"
+                    ) Chi tiết
+
+                    if booking.bookingStatus === "DaHoanThanh"
+                      a(
+                        href=`/admin/bookings/detail/${booking.type}/${booking.id}?mode=invoice`
+                        class="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#4A3525] px-2.5 py-1.5 text-xs font-medium text-white hover:opacity-90 no-underline"
+                      )
+                        i.fa-solid.fa-print
 
                   if booking.bookingStatus === "ChoXacNhan"
-                    form(
-                      action=`/admin/bookings/${booking.type}/${booking.id}/approve`
-                      method="POST"
-                    )
-                      button(type="submit" class="rounded bg-green-600 px-3 py-2 text-white") Duyệt
+                    div(class="flex items-center gap-2")
+                      form(
+                        action=`/admin/bookings/${booking.type}/${booking.id}/approve`
+                        method="POST"
+                      )
+                        button(type="submit" class="whitespace-nowrap rounded-lg bg-green-600 px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer") Duyệt
 
-                    form(
-                      action=`/admin/bookings/${booking.type}/${booking.id}/reject`
-                      method="POST"
-                    )
-                      button(type="submit" class="rounded bg-red-600 px-3 py-2 text-white") Từ chối
+                      form(
+                        action=`/admin/bookings/${booking.type}/${booking.id}/reject`
+                        method="POST"
+                      )
+                        button(type="submit" class="whitespace-nowrap rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer") Từ chối
 
-                  else if booking.bookingStatus === "DaXacNhan" && booking.paymentMethod === "TienMat" && booking.paymentStatus !== "DaThanhToan"
+                  else if booking.bookingStatus === "DaXacNhan" && booking.paymentMethod === "TienMat" && booking.paymentStatus === "ChuaThanhToan"
                     form(
                       action=`/admin/bookings/${booking.type}/${booking.id}/cash-paid`
                       method="POST"
                     )
-                      button(type="submit" class="rounded bg-[#4A3525] px-3 py-2 text-white") Ghi nhận tiền mặt
+                      button(type="submit" class="whitespace-nowrap rounded-lg bg-[#4A3525] px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer") Ghi nhận tiền mặt
+
+                  else if booking.bookingStatus === "DaXacNhan" && booking.paymentMethod === "SePay" && booking.paymentStatus === "ChuaThanhToan"
+                    form(
+                      action=`/admin/bookings/${booking.type}/${booking.id}/transfer-paid`
+                      method="POST"
+                    )
+                      button(type="submit" class="whitespace-nowrap rounded-lg bg-[#4A3525] px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer") Ghi nhận ch.khoản
+
+                  else if booking.bookingStatus === "DaXacNhan" && booking.paymentStatus === "DaThanhToan"
+                    form(
+                      action=`/admin/bookings/${booking.type}/${booking.id}/complete`
+                      method="POST"
+                    )
+                      if booking.type === "rooms" && Number(booking.isEarlyComplete) === 1
+                        button(
+                          type="button"
+                          button-confirm
+                          data-confirm-title="Chưa hết thời gian lưu trú?"
+                          data-confirm-text=`Phòng lưu trú đến ngày ${booking.endAt} mới kết thúc. Bạn có muốn tiếp tục xác nhận đã hoàn thành không?`
+                          style="background-color: #2f6f4e;"
+                          class="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer"
+                        ) Đã hoàn thành
+                      else
+                        button(type="submit" style="background-color: #2f6f4e;" class="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer") Đã hoàn thành
+
+                  else if booking.bookingStatus === "DaHuy" && (booking.paymentStatus === "ChoHoanTien" || booking.paymentStatus === "DaThanhToan") && admin && admin.isHighestAdmin
+                    form(
+                      action=`/admin/bookings/${booking.type}/${booking.id}/refund`
+                      method="POST"
+                    )
+                      button(type="submit" class="whitespace-nowrap rounded-lg bg-[#4A3525] px-2.5 py-1.5 text-xs font-medium text-white cursor-pointer") Ghi nhận hoàn tiền
         else
           tr
-            td(colspan="10" class="p-8 text-center text-gray-500") Chưa có lịch đặt nào.
+            td(colspan="10" class="p-8 text-center text-gray-500") Không tìm thấy giao dịch nào.
 
   +pagination(pagination)

@@ -2,6 +2,10 @@ const session = require("express-session");
 const Keycloak = require("keycloak-connect");
 const { MongoStore } = require("connect-mongo");
 
+if (process.env.NODE_ENV === "production" && !process.env.MONGODB) {
+  throw new Error("Cần khai báo MONGODB cho session store ở môi trường production.");
+}
+
 const sessionStore = process.env.MONGODB
   ? MongoStore.create({
       mongoUrl: process.env.MONGODB,

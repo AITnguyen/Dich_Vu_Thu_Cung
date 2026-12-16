@@ -1,5 +1,10 @@
 require("dotenv").config();
 
+if (!process.env.VERCEL && (process.env.MONGODB || "").startsWith("mongodb+srv://")) {
+  require("dns").setServers(["8.8.8.8", "1.1.1.1"]);
+}
+
+const path = require("path");
 const express = require("express");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
@@ -8,6 +13,7 @@ const flash = require("connect-flash");
 const clientRouter = require("./routes/client/index.router");
 const adminRouter = require("./routes/admin/index.router");
 const mongodb = require("./config/mongodb");
+const db = require("./config/database");
 const initData = require("./models/initData.model");
 const { keycloak, sessionStore } = require("./config/keycloak");
 const authMiddleware = require("./middleware/auth.middleware");
@@ -22,9 +28,36 @@ if (!sessionSecret) {
 }
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.set("views", "./views");
+app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "pug");
-app.use(express.static(__dirname + "/public"));
+app.use(express.static(path.join(__dirname, "public")));
+
+let initPromise = null;
+
+function ensureInitialized() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await db.query("SELECT 1");
+      if (process.env.SKIP_DB_INIT !== "true") {
+        await initData.initTables();
+      }
+      await mongodb.connect();
+    })().catch((error) => {
+      initPromise = null;
+      throw error;
+    });
+  }
+  return initPromise;
+}
+
+app.use(async (req, res, next) => {
+  try {
+    await ensureInitialized();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(cookieParser(process.env.COOKIE_SECRET || sessionSecret));
@@ -48,6 +81,24 @@ app.use(
 app.use(keycloak.middleware());
 app.use(flash());
 app.use(authMiddleware.attachSessionUser);
+
+app.use((req, res, next) => {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
+  if (req.path === "/booking/sepay/ipn") return next();
+  const origin = req.get("Origin");
+  if (!origin) return next();
+  try {
+    const originHost = new URL(origin).host;
+    const reqHost = req.get("host");
+    const baseHost = process.env.APP_BASE_URL
+      ? new URL(process.env.APP_BASE_URL).host
+      : "";
+    if (originHost === reqHost || (baseHost && originHost === baseHost)) {
+      return next();
+    }
+  } catch {}
+  return res.status(403).send("Yêu cầu không hợp lệ (CSRF).");
+});
 
 clientRouter(app);
 adminRouter(app);
@@ -76,15 +127,17 @@ app.use((err, req, res, next) => {
   });
 });
 
-async function startServer() {
-  await initData.initTables();
-  await mongodb.connect();
-  app.listen(port, () => {
-    console.log("PetCare đang chạy tại cổng " + port);
-  });
+if (require.main === module && !process.env.VERCEL) {
+  ensureInitialized()
+    .then(() => {
+      app.listen(port, () => {
+        console.log("PetCare đang chạy tại cổng " + port);
+      });
+    })
+    .catch((error) => {
+      console.error("Không thể khởi động PetCare:", error);
+      process.exit(1);
+    });
 }
 
-startServer().catch((error) => {
-  console.error("Không thể khởi động PetCare:", error);
-  process.exit(1);
-});
+module.exports = app;

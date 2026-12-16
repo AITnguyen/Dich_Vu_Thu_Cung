@@ -6,40 +6,6 @@ html(lang="vi")
     title #{pageTitle || "Quản Trị Thú Cưng"}
     link(rel="stylesheet", href="/css/output.css")
     link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css")
-    style.
-      .admin-main-wrapper {
-        margin-left: 250px;
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-      }
-      #sidebar {
-        transition: transform 0.25s ease;
-      }
-      .admin-sidebar-backdrop {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(45, 27, 24, 0.45);
-        z-index: 40;
-      }
-      .admin-sidebar-backdrop.is-open {
-        display: block;
-      }
-      @media (max-width: 1024px) {
-        #sidebar {
-          transform: translateX(-100%);
-        }
-        #sidebar.is-open {
-          transform: translateX(0);
-        }
-        .admin-main-wrapper {
-          margin-left: 0;
-        }
-        .admin-menu-btn {
-          display: inline-flex !important;
-        }
-      }
   
   body(style="margin: 0; padding: 0; background-color: #fffaf5; font-family: 'Inter', sans-serif;")
     

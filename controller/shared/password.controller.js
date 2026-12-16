@@ -40,11 +40,14 @@ async function resolveKeycloakId(type, user) {
   if (linkedId && linkedId !== account.id) return null;
 
   const roles = await keycloak.getRealmRoles(account.id);
-  const expectedRole =
+  const allowedRoles =
     type === "admin"
-      ? process.env.KEYCLOAK_ROLE_ADMIN || "ADMIN"
-      : process.env.KEYCLOAK_ROLE_CUSTOMER || "KHACH_HANG";
-  if (!roles.some((role) => role.name === expectedRole)) return null;
+      ? [
+          process.env.KEYCLOAK_ROLE_ADMIN || "ADMIN",
+          process.env.KEYCLOAK_ROLE_STAFF || "NHAN_VIEN",
+        ]
+      : [process.env.KEYCLOAK_ROLE_CUSTOMER || "KHACH_HANG"];
+  if (!roles.some((role) => allowedRoles.includes(role.name))) return null;
 
   if (!linkedId) {
     if (type === "admin") {

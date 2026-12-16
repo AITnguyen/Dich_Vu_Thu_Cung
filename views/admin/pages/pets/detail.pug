@@ -8,20 +8,20 @@ block main
   if errorMessage
     +flash-toast(errorMessage, "error", 3000)
 
-  .mb-6.flex.items-center.justify-between
-    h3(class="text-2xl font-bold font-inter text-p-900")
+  div(class="mb-6")
+    h3(class="text-2xl font-bold font-inter text-p-900 mb-3")
       | Chi tiết Khách hàng & Thú cưng
 
-    .flex.items-center.gap-3
+    div(class="flex items-center justify-between gap-3")
+      a(
+        href="/admin/pets"
+        class="px-5 py-2 bg-n-200 hover:bg-n-300 text-n-800 rounded-lg font-semibold transition-all no-underline"
+      ) Quay lại
       if canManage
         a(
           href=`/admin/pets/edit/${customer.KH_ID}`
           class="px-4 py-2 btn-2 no-underline text-sm font-semibold"
         ) Chỉnh sửa thông tin
-      a(
-        href="/admin/pets"
-        class="px-5 py-2 bg-n-200 hover:bg-n-300 text-n-800 rounded-lg font-semibold transition-all no-underline"
-      ) Quay lại
 
   //- 1. Thông tin khách hàng
   div(class="bg-white rounded-xl shadow-sm border border-n-200 p-6 mb-8")
@@ -237,31 +237,75 @@ block main
       | 3. Lịch sử giao dịch
 
     if bookings && bookings.length > 0
-      table.table-admin
-        thead
-          tr
-            th Loại
-            th Dịch vụ / Phòng
-            th Thú cưng
-            th Thời gian
-            th Tổng tiền
-            th Trạng thái đặt
-            th Thanh toán
-            th Chi tiết
-        tbody
-          each b in bookings
-            tr
-              td #{b.type === "services" ? "Dịch vụ" : "Phòng lưu trú"}
-              td.font-semibold.text-n-800 #{b.itemName}
-              td #{b.petName}
-              td #{b.dateText}
-              td.font-semibold #{b.amountText}
-              td #{b.bookingStatus || "ChoXacNhan"}
-              td #{b.paymentStatus === "DaThanhToan" ? "Đã thanh toán" : "Chưa thanh toán"}
-              td
-                a(
-                  href=`/admin/bookings/detail/${b.type}/${b.id}`
-                  class="px-3 py-1.5 bg-p-100 text-p-700 rounded-lg font-semibold hover:bg-p-500 hover:text-white no-underline text-xs"
-                ) Xem lịch
+      div(class="overflow-x-auto rounded-xl border border-n-200")
+        table(class="w-full border-collapse bg-white text-left text-sm")
+          thead
+            tr(class="border-b border-n-200 bg-p-50")
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Mã GD
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Loại
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Thú cưng
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Dịch vụ / Phòng
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Ngày
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Tiền
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Trạng thái
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Thanh toán
+              th(class="px-2.5 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-n-800 whitespace-nowrap") Thao tác
+          tbody(class="font-normal text-p-700")
+            each b in bookings
+              - const status = b.bookingStatus || "ChoXacNhan"
+              tr(class="border-b border-n-100 transition-colors duration-200 hover:bg-p-50")
+                td(class="px-2.5 py-3.5 whitespace-nowrap")= `${b.type === "services" ? "#DV-" : "#PH-"}${b.id}`
+                td(class="px-2.5 py-3.5 whitespace-nowrap")= b.type === "services" ? "Dịch vụ" : "Lưu trú"
+                td(class="px-2.5 py-3.5")= b.petName
+                td(class="px-2.5 py-3.5")= b.itemName
+                td(class="px-2.5 py-3.5 whitespace-nowrap")= b.dateText
+                td(class="px-2.5 py-3.5 whitespace-nowrap font-medium")= b.amountText
+                td(class="px-2.5 py-3.5")
+                  if status === "ChoXacNhan"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-yellow-100 px-2.5 py-1 font-normal text-yellow-800") Chờ xác nhận
+                  else if status === "DaXacNhan"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-green-100 px-2.5 py-1 font-normal text-green-800") Đã xác nhận
+                  else if status === "DaHoanThanh"
+                    span(style="background-color: #d1e7dd; color: #0f5132;" class="inline-flex items-center whitespace-nowrap rounded px-2.5 py-1 font-normal") Đã hoàn thành
+                  else if status === "TuChoi"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-red-100 px-2.5 py-1 font-normal text-red-800") Đã từ chối
+                  else if status === "DaHuy"
+                    span(class="inline-flex items-center whitespace-nowrap rounded bg-gray-100 px-2.5 py-1 font-normal text-gray-700") Đã hủy
+                  else
+                    span(class="inline-flex items-center whitespace-nowrap font-normal")= status
+                td(class="px-2.5 py-3.5 whitespace-nowrap")
+                  if status === "DaHoanThanh"
+                    span(class="text-gray-400") —
+                  else if b.paymentStatus === "DaThanhToan"
+                    span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-green-700")
+                      span(class="inline-block h-1.5 w-1.5 rounded-full bg-green-600")
+                      | Đã thanh toán
+                  else if b.paymentStatus === "ChoHoanTien"
+                    span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-amber-700")
+                      span(class="inline-block h-1.5 w-1.5 rounded-full bg-amber-600")
+                      | Chờ hoàn tiền
+                  else if b.paymentStatus === "DaHoanTien"
+                    span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-green-700")
+                      span(class="inline-block h-1.5 w-1.5 rounded-full bg-green-600")
+                      | Đã hoàn tiền
+                  else if status === "DaHuy" || status === "TuChoi"
+                    span(class="text-gray-400") —
+                  else
+                    span(class="inline-flex items-center gap-1.5 whitespace-nowrap font-normal text-yellow-700")
+                      span(class="inline-block h-1.5 w-1.5 rounded-full bg-yellow-600")
+                      | Chưa thanh toán
+                td(class="px-2.5 py-3.5 whitespace-nowrap")
+                  div(class="flex items-center gap-2")
+                    a(
+                      href=`/admin/bookings/detail/${b.type}/${b.id}`
+                      class="inline-flex items-center whitespace-nowrap rounded-lg bg-p-100 px-2.5 py-1.5 text-xs font-medium text-p-700 hover:bg-p-200 no-underline"
+                    ) Chi tiết
+                    if status === "DaHoanThanh"
+                      a(
+                        href=`/admin/bookings/detail/${b.type}/${b.id}?mode=invoice`
+                        class="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#4A3525] px-2.5 py-1.5 text-xs font-medium text-white hover:opacity-90 no-underline"
+                      )
+                        i.fa-solid.fa-print
+                        span In hóa đơn
     else
       p(class="text-n-500") Khách hàng chưa có lịch sử đặt dịch vụ hoặc phòng lưu trú.

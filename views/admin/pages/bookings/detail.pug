@@ -1,141 +1,167 @@
 extends ../../layout/default.pug
+include ../../mixins/alert.pug
 
 block main
-  div(class="mb-6 flex items-center justify-between")
-    h1(class="text-2xl font-bold text-p-900") Chi tiết lịch đặt
-    a(
-      href="/admin/bookings"
-      class="rounded-lg bg-p-100 px-4 py-2 font-semibold text-p-700 no-underline hover:bg-p-200"
-    ) Quay lại danh sách
+  if successMessage
+    +flash-toast(successMessage, "success", 3000)
 
-  div(class="grid grid-cols-1 gap-5 lg:grid-cols-2")
-    section(class="rounded-xl border bg-white p-5 shadow-sm")
-      h2(class="mb-4 text-lg font-bold") Thông tin lịch đặt
-      dl(class="space-y-3")
-        div
-          dt(class="text-sm text-gray-500") Mã lịch
-          dd(class="font-semibold")= booking.id
+  if errorMessage
+    +flash-toast(errorMessage, "error", 3000)
 
-        div
-          dt(class="text-sm text-gray-500") Loại lịch
-          dd(class="font-semibold")= booking.type === "services" ? "Dịch vụ" : "Lưu trú"
+  if initialShowInvoice
+    //- Chế độ Hóa đơn thanh toán
+    div(class="no-print mb-6 flex flex-wrap items-center justify-between gap-3 max-w-[720px] mx-auto")
+      a(
+        href="/admin/bookings"
+        class="px-5 py-2 bg-n-200 hover:bg-n-300 text-n-800 rounded-lg font-semibold transition-all no-underline"
+      ) Quay lại
+      button(
+        type="button"
+        onclick="window.print()"
+        class="px-4 py-2 btn-2 text-sm font-semibold cursor-pointer border-0"
+      )
+        i.fa-solid.fa-print
+        span In / Lưu PDF
 
-        div
-          dt(class="text-sm text-gray-500") Thời gian
-          dd(class="font-semibold")
-            | #{booking.startAt || "—"}
-            if booking.endAt
-              |  đến #{booking.endAt}
+    include ../../partial/bill.pug
+  else
+    //- Chế độ Xem chi tiết giao dịch
+    div(class="mb-6")
+      h3(class="text-2xl font-bold font-inter text-p-900 mb-3")
+        | Chi tiết giao dịch #{detailView.orderCode}
 
-        if booking.type === "rooms"
-          div
-            dt(class="text-sm text-gray-500") Số ngày
-            dd(class="font-semibold")= booking.dayCount || "—"
+      div(class="flex items-center gap-3")
+        a(
+          href="/admin/bookings"
+          class="px-5 py-2 bg-n-200 hover:bg-n-300 text-n-800 rounded-lg font-semibold transition-all no-underline"
+        ) Quay lại
 
-        div
-          dt(class="text-sm text-gray-500") Tổng tiền
-          dd(class="font-semibold text-p-700")= booking.amountText
+    //- 1. Thông tin giao dịch & Thao tác xử lý
+    div(class="bg-white rounded-xl shadow-sm border border-n-200 p-6 mb-8")
+      div(class="flex flex-wrap items-center justify-between gap-3 mb-4")
+        h4(class="text-lg font-bold text-n-800") 1. Thông tin giao dịch
 
-        div
-          dt(class="text-sm text-gray-500") Trạng thái lịch
-          dd(class="font-semibold")= booking.bookingStatus || "—"
+        div(class="flex flex-wrap items-center gap-2")
+          if booking.bookingStatus === "ChoXacNhan"
+            form(action=`/admin/bookings/${booking.type}/${booking.id}/approve` method="POST")
+              button(type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-green-600 text-white hover:opacity-90 cursor-pointer border-0") Duyệt
+            form(action=`/admin/bookings/${booking.type}/${booking.id}/reject` method="POST")
+              button(type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-red-600 text-white hover:opacity-90 cursor-pointer border-0") Từ chối
+          else if booking.bookingStatus === "DaXacNhan" && booking.paymentMethod === "TienMat" && booking.paymentStatus === "ChuaThanhToan"
+            form(action=`/admin/bookings/${booking.type}/${booking.id}/cash-paid` method="POST")
+              button(type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#4A3525] text-white hover:opacity-90 cursor-pointer border-0") Ghi nhận tiền mặt
+          else if booking.bookingStatus === "DaXacNhan" && booking.paymentMethod === "SePay" && booking.paymentStatus === "ChuaThanhToan"
+            form(action=`/admin/bookings/${booking.type}/${booking.id}/transfer-paid` method="POST")
+              button(type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#4A3525] text-white hover:opacity-90 cursor-pointer border-0") Ghi nhận ch.khoản
+          else if booking.bookingStatus === "DaXacNhan" && booking.paymentStatus === "DaThanhToan"
+            form(action=`/admin/bookings/${booking.type}/${booking.id}/complete` method="POST")
+              if booking.type === "rooms" && Number(booking.isEarlyComplete) === 1
+                button(
+                  type="button"
+                  button-confirm
+                  data-confirm-title="Chưa hết thời gian lưu trú?"
+                  data-confirm-text=`Phòng lưu trú đến ngày ${booking.endAt} mới kết thúc. Bạn có muốn tiếp tục xác nhận đã hoàn thành không?`
+                  style="background-color: #2f6f4e;"
+                  class="px-4 py-2 rounded-lg text-xs font-semibold text-white hover:opacity-90 cursor-pointer border-0"
+                ) Đã hoàn thành
+              else
+                button(
+                  type="submit"
+                  style="background-color: #2f6f4e;"
+                  class="px-4 py-2 rounded-lg text-xs font-semibold text-white hover:opacity-90 cursor-pointer border-0"
+                ) Đã hoàn thành
+          else if booking.bookingStatus === "DaHuy" && (booking.paymentStatus === "ChoHoanTien" || booking.paymentStatus === "DaThanhToan") && admin && admin.isHighestAdmin
+            form(action=`/admin/bookings/${booking.type}/${booking.id}/refund` method="POST")
+              button(type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#4A3525] text-white hover:opacity-90 cursor-pointer border-0") Ghi nhận hoàn tiền
 
-        if booking.staffName
-          div
-            dt(class="text-sm text-gray-500") Nhân viên xử lý
-            dd(class="font-semibold")= booking.staffName
+      div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Mã GD
+          p(class="text-lg font-semibold text-n-800")= detailView.orderCode
 
-    section(class="rounded-xl border bg-white p-5 shadow-sm")
-      h2(class="mb-4 text-lg font-bold") Khách hàng
-      dl(class="space-y-3")
-        div
-          dt(class="text-sm text-gray-500") Họ tên
-          dd(class="font-semibold")= booking.customerName || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Loại giao dịch
+          p(class="text-lg font-semibold text-n-800")= detailView.typeLabel
 
-        div
-          dt(class="text-sm text-gray-500") Email
-          dd(class="font-semibold")= booking.customerEmail || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1")= detailView.typeLabel
+          p(class="text-lg font-semibold text-n-800")= booking.itemName || "—"
 
-        div
-          dt(class="text-sm text-gray-500") Số điện thoại
-          dd(class="font-semibold")= booking.customerPhone || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Đơn giá
+          p(class="text-lg font-semibold text-n-800")= booking.type === "rooms" ? `${booking.unitPriceText} / ngày` : booking.unitPriceText
 
-        div
-          dt(class="text-sm text-gray-500") Địa chỉ
-          dd(class="font-semibold")= booking.customerAddress || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1")= booking.type === "rooms" ? "Thời gian lưu trú" : "Thời gian sử dụng"
+          p(class="text-lg font-semibold text-n-800")= booking.timeDisplay
 
-        div
-          dt(class="text-sm text-gray-500") CCCD
-          dd(class="font-semibold")= booking.customerCccd || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Ngày đặt lịch
+          p(class="text-lg font-semibold text-n-800")= booking.createdAt || "—"
 
-    section(class="rounded-xl border bg-white p-5 shadow-sm")
-      h2(class="mb-4 text-lg font-bold") Thú cưng
-      dl(class="space-y-3")
-        div
-          dt(class="text-sm text-gray-500") Tên
-          dd(class="font-semibold")= booking.petName || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Trạng thái giao dịch
+          p(
+            style=detailView.statusTextStyle
+            class=`text-lg font-semibold ${detailView.statusTextClass}`
+          )= detailView.statusText
 
-        div
-          dt(class="text-sm text-gray-500") Giống
-          dd(class="font-semibold")= booking.petBreed || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Nhân viên phụ trách
+          p(class="text-lg font-semibold text-n-800")= detailView.handlerName || "Chưa phân công"
 
-        div
-          dt(class="text-sm text-gray-500") Loài
-          dd(class="font-semibold")= booking.petSpecies || "—"
+    //- 2. Thông tin khách hàng & thú cưng
+    div(class="bg-white rounded-xl shadow-sm border border-n-200 p-6 mb-8")
+      h4(class="text-lg font-bold text-n-800 mb-4") 2. Thông tin khách hàng & thú cưng
 
-        div
-          dt(class="text-sm text-gray-500") Tuổi
-          dd(class="font-semibold")= booking.petAge == null ? "—" : `${booking.petAge} tuổi`
+      div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Khách hàng
+          if booking.customerId
+            a(
+              href=`/admin/pets/detail/${booking.customerId}`
+              class="text-lg font-semibold text-p-700 hover:underline no-underline"
+            )= booking.customerName || "—"
+          else
+            p(class="text-lg font-semibold text-n-800")= booking.customerName || "—"
 
-        div
-          dt(class="text-sm text-gray-500") Cân nặng
-          dd(class="font-semibold")= booking.petWeight == null ? "—" : `${booking.petWeight} kg`
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Số điện thoại
+          p(class="text-lg font-semibold text-n-800")= booking.customerPhone || "Chưa cập nhật"
 
-        div
-          dt(class="text-sm text-gray-500") Ghi chú
-          dd(class="whitespace-pre-line")= booking.petNote || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Email
+          p(class="text-lg font-semibold text-n-800")= booking.customerEmail || "Chưa cập nhật"
 
-    section(class="rounded-xl border bg-white p-5 shadow-sm")
-      h2(class="mb-4 text-lg font-bold")= booking.type === "services" ? "Thông tin dịch vụ" : "Thông tin phòng"
-      if booking.itemImage
-        img(
-          src=booking.itemImage
-          alt=booking.itemName
-          class="mb-4 h-48 w-full rounded-lg object-cover"
-        )
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Thú cưng
+          p(class="text-lg font-semibold text-n-800")= booking.petDisplay
 
-      dl(class="space-y-3")
-        div
-          dt(class="text-sm text-gray-500") Tên
-          dd(class="font-semibold")= booking.itemName || "—"
+    //- 3. Thanh toán & Hóa đơn
+    div(class="bg-white rounded-xl shadow-sm border border-n-200 p-6")
+      h4(class="text-lg font-bold text-n-800 mb-4") 3. Thanh toán & Hóa đơn
 
-        if booking.type === "services"
-          div
-            dt(class="text-sm text-gray-500") Giá niêm yết hiện tại
-            dd(class="font-semibold")= booking.unitPriceText
-        else
-          div
-            dt(class="text-sm text-gray-500") Sức chứa
-            dd(class="font-semibold")= booking.capacity == null ? "—" : `${booking.capacity} thú cưng`
-          div
-            dt(class="text-sm text-gray-500") Giá mỗi ngày
-            dd(class="font-semibold")= booking.unitPriceText
+      div(class="grid grid-cols-1 sm:grid-cols-2 gap-4")
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Phương thức thanh toán
+          p(class=`text-lg font-semibold ${detailView.paymentMethodClass}`)= detailView.paymentMethodDisplay
 
-        div
-          dt(class="text-sm text-gray-500") Mô tả
-          dd(class="whitespace-pre-line")= booking.itemDescription || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1")= detailView.paymentStatusTitle
+          p(class=`text-lg font-semibold ${detailView.paymentColorClass}`)= detailView.paymentStatusText
 
-    section(class="rounded-xl border bg-white p-5 shadow-sm lg:col-span-2")
-      h2(class="mb-4 text-lg font-bold") Thanh toán
-      dl(class="grid grid-cols-1 gap-4 md:grid-cols-3")
-        div
-          dt(class="text-sm text-gray-500") Phương thức
-          dd(class="font-semibold")= booking.paymentMethod || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1")= detailView.totalTitle
+          p(class=`text-lg font-semibold ${detailView.totalAmountClass}`)= booking.amountText
 
-        div
-          dt(class="text-sm text-gray-500") Trạng thái
-          dd(class="font-semibold")= booking.paymentStatus || "—"
+        div(class="bg-p-50 rounded-lg p-4")
+          p(class="text-sm text-n-500 mb-1") Hóa đơn
+          if booking.invoiceId
+            p(class="text-lg font-semibold text-n-800") #HD-#{booking.invoiceId} • #{booking.invoiceDate}
+          else
+            p(class="text-lg font-semibold text-n-500") Chưa lập hóa đơn
 
-        div
-          dt(class="text-sm text-gray-500") Mã thanh toán
-          dd(class="font-semibold")= booking.paymentCode || "—"
+        if booking.paymentCode
+          div(class="bg-p-50 rounded-lg p-4 sm:col-span-2")
+            p(class="text-sm text-n-500 mb-1") Mã thanh toán
+            p(class="text-lg font-semibold text-n-800")= booking.paymentCode
