@@ -67,8 +67,8 @@ module.exports.signin = (req, res) =>
   showAuthPage(res, "client/pages/auth/signin", "Đăng nhập tài khoản", req);
 
 module.exports.signinPost = async (req, res) => {
-  const email = cleanEmail(req.body.email);
-  const password = String(req.body.password || "");
+  const email = cleanEmail(req.body?.email);
+  const password = String(req.body?.password || "");
   let refreshToken = "";
 
   try {

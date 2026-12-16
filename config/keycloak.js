@@ -11,8 +11,32 @@ const sessionStore = process.env.MONGODB
       mongoUrl: process.env.MONGODB,
       collectionName: "sessions",
       ttl: 60 * 60 * 24,
+      mongoOptions: {
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
+        maxPoolSize: 5,
+      },
     })
   : new session.MemoryStore();
+
+if (typeof sessionStore.on === "function") {
+  sessionStore.on("error", (err) => {
+    console.error("Lỗi session store:", err?.message || err);
+  });
+}
+if (sessionStore.clientP && typeof sessionStore.clientP.catch === "function") {
+  sessionStore.clientP.catch((err) => {
+    console.error("Lỗi kết nối MongoStore:", err?.message || err);
+  });
+}
+if (
+  sessionStore.collectionP &&
+  typeof sessionStore.collectionP.catch === "function"
+) {
+  sessionStore.collectionP.catch((err) => {
+    console.error("Lỗi collection MongoStore:", err?.message || err);
+  });
+}
 
 const kc = {
   realm: process.env.KEYCLOAK_REALM,

@@ -1,5 +1,5 @@
 // Middleware giới hạn tần suất request cho đăng nhập và OTP
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 
 function buildLimiter(max, message) {
   return rateLimit({

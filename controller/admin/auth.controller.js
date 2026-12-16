@@ -16,10 +16,10 @@ module.exports.signin = (req, res) => {
 };
 
 module.exports.signinPost = async (req, res) => {
-  const email = String(req.body.email || "")
+  const email = String(req.body?.email || "")
     .trim()
     .toLowerCase();
-  const password = String(req.body.password || "");
+  const password = String(req.body?.password || "");
   let refreshToken = "";
 
   try {

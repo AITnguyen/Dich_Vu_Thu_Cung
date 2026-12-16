@@ -13,7 +13,11 @@ module.exports.connect = async () => {
 
   if (!connectPromise) {
     connectPromise = mongoose
-      .connect(process.env.MONGODB)
+      .connect(process.env.MONGODB, {
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
+        maxPoolSize: 5,
+      })
       .then(() => {
         console.log("Kết nối MongoDB thành công");
       })

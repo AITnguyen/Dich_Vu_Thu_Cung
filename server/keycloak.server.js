@@ -74,12 +74,33 @@ module.exports.login = async (email, password) => {
 
 module.exports.statusToken = async (accessToken) => {
   const value = config();
-  return postForm(realmUrl() + "/protocol/openid-connect/token/introspect", {
-    client_id: value.clientId,
-    client_secret: value.clientSecret,
-    token: accessToken,
-    token_type_hint: "access_token",
-  });
+  const introspected = await postForm(
+    realmUrl() + "/protocol/openid-connect/token/introspect",
+    {
+      client_id: value.clientId,
+      client_secret: value.clientSecret,
+      token: accessToken,
+      token_type_hint: "access_token",
+    },
+  );
+  if (introspected && introspected.active && introspected.sub) {
+    return introspected;
+  }
+
+  // Fallback sang OIDC userinfo trên Keycloak 26.8+ khi token/introspect trả về active=false do khác audience
+  try {
+    const response = await kcHttp.get(
+      realmUrl() + "/protocol/openid-connect/userinfo",
+      {
+        headers: { Authorization: "Bearer " + accessToken },
+      },
+    );
+    if (response.data && response.data.sub) {
+      return Object.assign({}, response.data, { active: true });
+    }
+  } catch {}
+
+  return introspected || { active: false };
 };
 
 module.exports.refreshToken = async (refreshToken) => {
@@ -141,14 +162,21 @@ module.exports.setRole = async (userId, roleName) => {
 };
 
 module.exports.createUser = async (data, roleName) => {
+  const fullName = String(data.name || "").trim() || data.email;
+  const parts = fullName.split(/\s+/).filter(Boolean);
+  const firstName = parts.length > 1 ? parts.slice(0, -1).join(" ") : fullName;
+  const lastName = parts.length > 1 ? parts[parts.length - 1] : fullName;
+
   const response = await kcHttp.post(
     adminUrl() + "/users",
     {
       username: data.email,
       email: data.email,
-      firstName: data.name,
+      firstName,
+      lastName,
       enabled: true,
       emailVerified: true,
+      requiredActions: [],
       credentials: [
         { type: "password", value: data.password, temporary: false },
       ],
