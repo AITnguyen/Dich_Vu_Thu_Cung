@@ -1,6 +1,9 @@
 require("dotenv").config();
 
-if (!process.env.VERCEL && (process.env.MONGODB || "").startsWith("mongodb+srv://")) {
+if (
+  !process.env.VERCEL &&
+  (process.env.MONGODB || "").startsWith("mongodb+srv://")
+) {
   require("dns").setServers(["8.8.8.8", "1.1.1.1"]);
 }
 
