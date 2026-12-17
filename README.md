@@ -86,7 +86,25 @@ cd Dich_Vu_Thu_Cung
 npm install
 ```
 
-### 3. Cấu hình biến môi trường
+### 3. Tạo cơ sở dữ liệu MySQL
+
+Đăng nhập MySQL và tạo sẵn một database trống (các bảng và dữ liệu chức vụ mặc định sẽ được tự động tạo khi khởi chạy ứng dụng lần đầu):
+
+```sql
+CREATE DATABASE petcare CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### 4. Cấu hình Keycloak (bắt buộc để đăng nhập Client & Admin)
+
+1. Tạo một **Realm** mới (ví dụ: `petcare`).
+2. Tạo một **Client** (ví dụ: `petcare-app`), bật các tùy chọn:
+   - **Client authentication**
+   - **Direct access grants**
+   - **Service accounts roles**
+3. Vào tab **Service accounts roles** của client vừa tạo, gán các quyền thuộc `realm-management`: `manage-users`, `view-users`, `view-realm`.
+4. Tạo các **Realm roles**: `ADMIN`, `NHAN_VIEN`, và `KHACH_HANG` (khớp với giá trị khai báo trong `.env`).
+
+### 5. Cấu hình biến môi trường
 
 Tạo file `.env` tại thư mục gốc của dự án và điền các giá trị phù hợp:
 
@@ -123,14 +141,14 @@ MAIL_USER=
 MAIL_APP_PASSWORD=
 MAIL_FROM=
 
-# Keycloak (tùy chọn)
-KEYCLOAK_URL=
-KEYCLOAK_REALM=
-KEYCLOAK_CLIENT_ID=
+# Keycloak (bắt buộc để đăng nhập Client & Admin)
+KEYCLOAK_URL=http://localhost:8080
+KEYCLOAK_REALM=petcare
+KEYCLOAK_CLIENT_ID=petcare-app
 KEYCLOAK_CLIENT_SECRET=
-KEYCLOAK_ROLE_CUSTOMER=
-KEYCLOAK_ROLE_ADMIN=
-KEYCLOAK_ROLE_STAFF=
+KEYCLOAK_ROLE_CUSTOMER=KHACH_HANG
+KEYCLOAK_ROLE_ADMIN=ADMIN
+KEYCLOAK_ROLE_STAFF=NHAN_VIEN
 
 # Thanh toán SePay (tùy chọn)
 SEPAY_MERCHANT_ID=
@@ -139,9 +157,9 @@ SEPAY_IPN_SECRET=
 SEPAY_CHECKOUT_URL=
 ```
 
-> **Lưu ý:** Để server có thể khởi động được, bạn **bắt buộc** phải khai báo `SESSION_SECRET`, `MONGODB` và thông tin kết nối **MySQL** hợp lệ (database MySQL cần được tạo trước; các bảng sẽ được tự động tạo khi chạy lần đầu).
+> **Lưu ý:** Để server khởi động được, bắt buộc phải có `SESSION_SECRET`, `MONGODB` và thông tin **MySQL**. Để đăng ký/đăng nhập (Client & Admin), cần cấu hình đầy đủ bộ biến **Keycloak**.
 
-### 4. Build CSS (Tailwind CSS)
+### 6. Build CSS (Tailwind CSS)
 
 Biên dịch file CSS từ `./public/css/style.css` ra `./public/css/output.css`:
 
@@ -151,7 +169,7 @@ npm run build
 
 *(Hoặc chạy `npm run dev` ở một terminal riêng nếu muốn tự động biên dịch lại CSS khi chỉnh sửa giao diện.)*
 
-### 5. Khởi chạy ứng dụng
+### 7. Khởi chạy ứng dụng
 
 - **Chế độ phát triển (tự động reload với nodemon):**
 
@@ -165,10 +183,41 @@ npm start
 npm run start:prod
 ```
 
-Sau khi khởi động thành công, terminal sẽ hiển thị `PetCare đang chạy tại cổng 3000`. Mở trình duyệt và truy cập:
+Sau khi khởi động thành công, terminal sẽ hiển thị `PetCare đang chạy tại cổng 3000`. Khi chạy lần đầu, hệ thống sẽ tự động tạo toàn bộ bảng MySQL và 2 chức vụ mặc định trong `CHUC_VU` (`Quản trị viên` - level `1`, `Nhân viên` - level `2`).
 
 - Trang khách hàng: `http://localhost:3000`
-- Trang quản trị: `http://localhost:3000/admin`
+- Trang đăng nhập quản trị: `http://localhost:3000/admin/auth/signin`
+
+### 8. Tạo tài khoản Quản trị viên (Admin) đầu tiên
+
+Sau khi ứng dụng đã khởi chạy lần đầu (đã có bảng `CHUC_VU` và `NHAN_VIEN` trong MySQL):
+
+1. Trong **Keycloak**, tạo một user mới (`username` = email, điền `Email`, `First name`, `Last name`), bật **Email verified**, đặt mật khẩu ở tab **Credentials** (tắt **Temporary**), rồi vào tab **Role mapping** gán realm role **`ADMIN`**.
+2. Sao chép **ID** (UUID) của user đó trên Keycloak, rồi chạy câu lệnh SQL sau trên MySQL:
+
+```sql
+INSERT INTO NHAN_VIEN (NV_HOTEN, NV_SDT, NV_EMAIL, NV_KEYCLOAK, CV_ID, NV_TRANGTHAI)
+VALUES (
+  'Quản trị viên',
+  '0900000000',
+  'admin@example.com',
+  'ID_KEYCLOAK_CUA_BAN',
+  (SELECT CV_ID FROM CHUC_VU WHERE CV_LEVEL = 1 LIMIT 1),
+  'active'
+);
+```
+
+*(Thay `admin@example.com` và `ID_KEYCLOAK_CUA_BAN` bằng đúng email và UUID user vừa tạo trên Keycloak. Sau đó đăng nhập tại `http://localhost:3000/admin/auth/signin`.)*
+
+### 9. Thanh toán SePay (nếu sử dụng)
+
+Cấu hình URL nhận IPN trên SePay trỏ về:
+
+```text
+https://<ten-mien-cong-khai>/booking/sepay/ipn
+```
+
+*(Khi test trên máy cá nhân có thể dùng `ngrok` để tạo tên miền công khai HTTPS và cập nhật `APP_BASE_URL` tương ứng.)*
 
 ---
 
